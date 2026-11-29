@@ -52,16 +52,19 @@ related: [DEC-009, DEC-013, DEC-015, DEC-033, DEC-035, DEC-063, DEC-067, DEC-068
   - **late PO**: the PO date is later than the invoice date → review;
   - **delayed invoice**: the invoice date is more than 3 months before the current date → review;
   - no problem → posted automatically, like a trade PO invoice.
+- The Product Owner accepted the Solution Architect's proposals Q1 – Q8: the check is the invoice total against the approval
+  threshold, "review" above it is the Accounting Manager's approval, non-PO invoices keep the approval, late PO and delayed
+  invoice are exceptions EX14 and EX15 that may be accepted as is, for non-trade PO invoices only, 3 calendar months in the
+  company's time zone, a PO of the same day is fine, each line against its own PO, no invoice date → EX15.
 
 ## 6. Decisions
-Proposed by the Solution Architect; not applied until the Solution Architect confirms them
-([CLAUDE.md §10 A](../../../CLAUDE.md)).
+Proposed by the Solution Architect and confirmed by the Product Owner (Q1 – Q8); logged in the decision log.
 
-| # | Decision (proposed) | Decided by | Logged as |
+| # | Decision | Decided by | Logged as |
 |---|---|---|---|
-| D1 | `[CR]` The approval above the approval threshold (default 300 USD) applies to non-trade PO invoices only; trade PO invoices are posted without it (Q1, Q2 decide what "PO > 300 USD" and "review" mean, Q3 non-PO invoices). Partly supersedes DEC-009 and DEC-013; changes SCP-IN-06 | Product Owner (Customer) | proposed DEC-071 |
-| D2 | Late PO check for non-trade PO invoices: the PO date is later than the invoice date → new exception EX14 "Late PO"; the PO date comes from the ERP (dummy ERP data, DEC-067) | Product Owner (Customer) | proposed DEC-072 |
-| D3 | Delayed invoice check for non-trade PO invoices: the invoice date is more than 3 months before today (company time zone) → new exception EX15 "Delayed invoice" | Product Owner (Customer) | proposed DEC-073 |
+| D1 | `[CR]` The approval above the approval threshold (default 300 USD) applies to non-trade PO invoices only; trade PO invoices are posted without it (the invoice total against the approval threshold, approved by the Accounting Manager; non-PO invoices keep the approval). Partly supersedes DEC-009 and DEC-013; changes SCP-IN-06 | Product Owner (Customer) | [DEC-071](../decision-log.md#dec-071) |
+| D2 | Late PO check for non-trade PO invoices: the PO date is later than the invoice date → new exception EX14 "Late PO"; the PO date comes from the ERP (dummy ERP data, DEC-067) | Product Owner (Customer) | [DEC-072](../decision-log.md#dec-072) |
+| D3 | Delayed invoice check for non-trade PO invoices: the invoice date is more than 3 months before today (company time zone) → new exception EX15 "Delayed invoice" | Product Owner (Customer) | [DEC-073](../decision-log.md#dec-073) |
 
 A non-trade PO invoice without any of these problems is posted automatically; this is already the rule of
 [DEC-063](../decision-log.md#dec-063) — no new decision.
@@ -69,10 +72,10 @@ A non-trade PO invoice without any of these problems is posted automatically; th
 ## 7. Requirements Captured
 | # | Information / requirement | Type | Proposed target | Status |
 |---|---|---|---|---|
-| R1 | Trade PO invoices: no review above 300 USD | Functional | DEC-071 `[CR]`; SCP-IN-06; SAPS-22 | proposed |
-| R2 | Non-trade PO invoices: above 300 USD → review | Functional | DEC-071; SCP-IN-06 | proposed |
-| R3 | Non-trade PO invoices: PO date later than the invoice date (late PO) → review | Functional | DEC-072; new issue SAPS-54 | proposed |
-| R4 | Non-trade PO invoices: invoice date more than 3 months before today (delayed invoice) → review | Functional | DEC-073; SAPS-54 | proposed |
+| R1 | Trade PO invoices: no review above 300 USD | Functional | DEC-071 `[CR]`; SCP-IN-06; SAPS-22 | logged |
+| R2 | Non-trade PO invoices: above 300 USD → review | Functional | DEC-071; SCP-IN-06 | logged |
+| R3 | Non-trade PO invoices: PO date later than the invoice date (late PO) → review | Functional | DEC-072; new issue SAPS-54 | logged |
+| R4 | Non-trade PO invoices: invoice date more than 3 months before today (delayed invoice) → review | Functional | DEC-073; SAPS-54 | logged |
 | R5 | Non-trade PO invoices without problems are posted automatically | Functional | DEC-063 (unchanged) | confirmed |
 | R6 | SAPS-47 on hold | Priority | backlog | logged |
 
@@ -92,21 +95,21 @@ None (rules inside the existing matching; the PO date comes through the ERP Data
 ## 8. Action Items
 | # | Action | Owner | Due | Status |
 |---|---|---|---|---|
-| A1 | Confirm or correct D1 – D3 and answer Q1 – Q8 | Product Owner (Customer) | next meeting | open |
-| A2 | Apply the decisions to the decision log and scope once confirmed | Solution Architect (our company) | after A1 | open |
+| A1 | Confirm or correct D1 – D3 and answer Q1 – Q8 | Product Owner (Customer) | 2027-03-01 | done |
+| A2 | Apply the decisions to the decision log and scope once confirmed | Solution Architect (our company) | 2027-03-01 | done |
 | A3 | Feature spec for SAPS-54 | Solution Architect (our company) | after A1 | open |
 
 ## 9. Open Questions
 | # | Question | Proposal (Solution Architect) | Owner | Due | Status |
 |---|---|---|---|---|---|
-| Q1 | "PO > 300 USD": is it the invoice total (tax included), as the approval threshold today (DEC-009), or the PO amount? | The invoice total, tax included, against the approval threshold setting (default 300 USD) | Product Owner (Customer) | next meeting | open |
-| Q2 | "Review" above 300 USD: is it the approval by the Accounting Manager as today? | Yes: Pending approval, Accounting Manager approves or rejects, then posting | Product Owner (Customer) | next meeting | open |
-| Q3 | Non-PO invoices: does the approval above 300 USD still apply after the manual review (EX2)? | Yes, unchanged (DEC-013); SAPS-50 may change the non-PO flow later | Product Owner (Customer) | next meeting | open |
-| Q4 | "Review" for a late PO or a delayed invoice: an exception for the Accounting Member, who may accept it as is or reject the invoice? | Yes: EX14 and EX15 go to the exception queue and may be accepted as is (added to DEC-035); after acceptance the workflow runs again and the invoice is posted (or approved first) | Product Owner (Customer) | next meeting | open |
-| Q5 | Late PO and delayed invoice also for trade PO invoices? | No, non-trade PO only, as stated | Product Owner (Customer) | next meeting | open |
-| Q6 | Delayed invoice: what is "more than 3 months"? Should the 3 months be a setting like the tolerance? | Calendar months in the company's time zone: delayed when the invoice date is before today minus 3 months (an invoice of 2027-03-31 checked on 2027-06-30 is not delayed, on 2027-07-01 it is). Fixed at 3 months; a setting only if the Product Owner wants to change it | Product Owner (Customer) | next meeting | open |
-| Q7 | Late PO: is a PO dated the same day as the invoice fine? Which PO date for an invoice with several non-trade POs? | Same day is fine; each line is checked against the date of its own PO | Product Owner (Customer) | next meeting | open |
-| Q8 | A non-trade PO invoice without an invoice date: which exception? | EX15 with the message "no invoice date"; the member enters the date (the date is a matching field, DEC-069) | Product Owner (Customer) | next meeting | open |
+| Q1 | "PO > 300 USD": is it the invoice total (tax included), as the approval threshold today (DEC-009), or the PO amount? | The invoice total, tax included, against the approval threshold setting (default 300 USD) | Product Owner (Customer) | — | answered: yes |
+| Q2 | "Review" above 300 USD: is it the approval by the Accounting Manager as today? | Yes: Pending approval, Accounting Manager approves or rejects, then posting | Product Owner (Customer) | — | answered: yes |
+| Q3 | Non-PO invoices: does the approval above 300 USD still apply after the manual review (EX2)? | Yes, unchanged (DEC-013); SAPS-50 may change the non-PO flow later | Product Owner (Customer) | — | answered: yes |
+| Q4 | "Review" for a late PO or a delayed invoice: an exception for the Accounting Member, who may accept it as is or reject the invoice? | Yes: EX14 and EX15 go to the exception queue and may be accepted as is (added to DEC-035); after acceptance the workflow runs again and the invoice is posted (or approved first) | Product Owner (Customer) | — | answered: yes |
+| Q5 | Late PO and delayed invoice also for trade PO invoices? | No, non-trade PO only, as stated | Product Owner (Customer) | — | answered: yes |
+| Q6 | Delayed invoice: what is "more than 3 months"? Should the 3 months be a setting like the tolerance? | Calendar months in the company's time zone: delayed when the invoice date is before today minus 3 months (an invoice of 2027-03-31 checked on 2027-06-30 is not delayed, on 2027-07-01 it is). Fixed at 3 months; a setting only if the Product Owner wants to change it | Product Owner (Customer) | — | answered: yes |
+| Q7 | Late PO: is a PO dated the same day as the invoice fine? Which PO date for an invoice with several non-trade POs? | Same day is fine; each line is checked against the date of its own PO | Product Owner (Customer) | — | answered: yes |
+| Q8 | A non-trade PO invoice without an invoice date: which exception? | EX15 with the message "no invoice date"; the member enters the date (the date is a matching field, DEC-069) | Product Owner (Customer) | — | answered: yes |
 
 ## 10. Next Meeting
 - On demand.
