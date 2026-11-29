@@ -33,7 +33,7 @@ related: [DEC-009, DEC-013, DEC-015, DEC-033, DEC-035, DEC-063, DEC-067, DEC-068
 ## 3. Follow-up from Previous Meetings
 | From | Item | Update / new status |
 |---|---|---|
-| [SAPS-47](../../03-features/SAPS-47-phase-2-demo-scenarios.md) #Q1 – #Q7 | Phase 2 demo scenarios and acceptance | Put on hold by the Product Owner; the spec stays a draft |
+| [SAPS-47](https://linear.app/jiringuyen/issue/SAPS-47) spec Q1 – Q7 | Phase 2 demo scenarios and acceptance | Put on hold by the Product Owner; the draft spec stays on its branch, not merged |
 | [MTG-20270301-9](2027-03-01-po-invoice-posting-and-matching.md) #A4 | Demo scenario catalog for the new flows (SAPS-47) | On hold with SAPS-47 |
 | [MTG-20270301-2](2027-03-01-phase-2-requirements.md) #Q4 | Kickoff Q8 – Q12: NFR targets, peaks, retention, load test, UI language; priority of SAPS-50 | Still open |
 | [MTG-20270301-2](2027-03-01-phase-2-requirements.md) #Q1 | Go-live date and budget | Still open |
