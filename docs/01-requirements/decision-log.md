@@ -82,6 +82,9 @@ related: [MTG-20261114, MTG-20261121, MTG-20261128, MTG-20261205, MTG-20261208, 
 | [DEC-068](#dec-068) | 2027-03-01 | Exception types EX11 – EX13 | Business | confirmed |
 | [DEC-069](#dec-069) | 2027-03-01 | DO number and invoice date are matching fields | Business | confirmed |
 | [DEC-070](#dec-070) | 2027-03-01 | Posting to the ERP waits on closed days of the processing calendar | Business | confirmed |
+| [DEC-071](#dec-071) | 2027-03-01 | [CR] Approval above the threshold only for non-trade PO and non-PO invoices | Scope | confirmed |
+| [DEC-072](#dec-072) | 2027-03-01 | Late PO check for non-trade PO invoices (EX14) | Business | confirmed |
+| [DEC-073](#dec-073) | 2027-03-01 | Delayed invoice check for non-trade PO invoices (EX15) | Business | confirmed |
 
 ## 2. Decisions
 
@@ -292,7 +295,7 @@ A duplicate becomes an exception for the Accounting Member; it is not rejected a
 | Decided by | Customer representative (Customer) |
 | Source | [MTG-20261121](meetings/2026-11-21-requirements-workshop.md) D7 |
 | Impacts | [scope.md](scope.md) SCP-IN-06, SCP-IN-12, SCP-OUT-03 |
-| Supersedes / Superseded by | — |
+| Supersedes / Superseded by | Partly superseded by [DEC-071](#dec-071) (trade PO invoices are not approved) |
 
 **Context:** An approval workflow was open (MTG-20261114 Q21). The kickoff had one role only.
 
@@ -381,7 +384,7 @@ extraction data. Uploading a file from the set loads its data. Uploading any oth
 | Decided by | Product Owner (Customer) |
 | Source | [MTG-20261128](meetings/2026-11-28-poc-flow-review.md) D3 |
 | Impacts | [scope.md](scope.md) SCP-IN-06; [§6.2 Runtime View](../02-architecture/arc42/06-runtime-view.md) |
-| Supersedes / Superseded by | Partly superseded by [DEC-063](#dec-063) (no final review; approval stays, before posting) |
+| Supersedes / Superseded by | Partly superseded by [DEC-063](#dec-063) (no final review; approval stays, before posting); partly superseded by [DEC-071](#dec-071) (trade PO invoices) |
 
 **Context:** The order of approval and final review, and the scope of the approval rule, were open (MTG-20261121 Q2, Q4).
 
@@ -845,7 +848,7 @@ Product Owner first chose exact matching, then changed to this rule after the SA
 | Decided by | Product Owner (Customer) |
 | Source | [MTG-20261208](meetings/2026-12-08-matching-rules.md) D3 |
 | Impacts | [scope.md](scope.md) SCP-IN-04; [SAPS-19](../03-features/SAPS-19-invoice-matching.md); [saps-api.openapi.yaml](../02-architecture/api/saps-api.openapi.yaml); [test-strategy.md §11](../05-testing/test-strategy.md#11-poc-demo-acceptance) |
-| Supersedes / Superseded by | Supersedes [DEC-018](#dec-018) and [DEC-025](#dec-025); extended by [DEC-068](#dec-068) |
+| Supersedes / Superseded by | Supersedes [DEC-018](#dec-018) and [DEC-025](#dec-025); extended by [DEC-068](#dec-068); extended by [DEC-072](#dec-072), [DEC-073](#dec-073) |
 
 **Context:** The vendor on an invoice can differ from the vendor of the PO it refers to; EX1–EX9 had no type for this.
 
@@ -903,7 +906,7 @@ Invoices carry no delivery order (DO) or goods receipt (GR) reference. GR-based 
 | Decided by | Product Owner (Customer), on a proposal by the Solution Architect (our company) |
 | Source | [MTG-20261210](meetings/2026-12-10-exception-handling-rules.md) D1 |
 | Impacts | [SAPS-20](../03-features/SAPS-20-exception-handling.md) BR-06; `resolveInvoiceExceptions` in [saps-api.openapi.yaml](../02-architecture/api/saps-api.openapi.yaml) |
-| Supersedes / Superseded by | Refined by [DEC-063](#dec-063) (accepted exceptions on a re-run) |
+| Supersedes / Superseded by | Refined by [DEC-063](#dec-063) (accepted exceptions on a re-run); extended by [DEC-072](#dec-072), [DEC-073](#dec-073) (EX14, EX15 may be accepted) |
 
 **Context:** An Accounting Member can correct the data, accept the invoice as is, or reject it. Which exception types
 allow acceptance without correction was open.
@@ -1540,7 +1543,7 @@ new status On hold changes the invoice lifecycle; the sweeper ignores held invoi
 | Decided by | Product Owner (Customer) |
 | Source | [MTG-20270301-9](meetings/2027-03-01-po-invoice-posting-and-matching.md) D1, R2, R11, R12, Q1 – Q3, Q12, Q13 |
 | Impacts | [scope.md](scope.md) version 0.10: SCP-IN-03, -04, -05 (withdrawn), -06, -08, -14, -17; [SAPS-21](../03-features/SAPS-21-final-result-review.md), [SAPS-20](../03-features/SAPS-20-exception-handling.md), [SAPS-22](../03-features/SAPS-22-invoice-approval.md); invoice lifecycle; [SAPS-49](https://linear.app/jiringuyen/issue/SAPS-49) |
-| Supersedes / Superseded by | Supersedes [DEC-041](#dec-041); partly supersedes [DEC-013](#dec-013) (order with final review), [DEC-014](#dec-014) (rejection at final review), [DEC-021](#dec-021) (final review notification); refines [DEC-010](#dec-010), [DEC-035](#dec-035) |
+| Supersedes / Superseded by | Supersedes [DEC-041](#dec-041); partly supersedes [DEC-013](#dec-013) (order with final review), [DEC-014](#dec-014) (rejection at final review), [DEC-021](#dec-021) (final review notification); refines [DEC-010](#dec-010), [DEC-035](#dec-035); refined by [DEC-071](#dec-071) (approval only for non-trade PO and non-PO invoices) |
 
 **Context:** Every invoice ends at a final review by an Accounting Member ([DEC-013](#dec-013)). The Product Owner wants invoices
 without problems, or whose problems were corrected, posted to the ERP without anybody reviewing them.
@@ -1668,7 +1671,7 @@ proposal, accepted.
 | Decided by | Product Owner (Customer), on a proposal by the Solution Architect (our company) |
 | Source | [MTG-20270301-9](meetings/2027-03-01-po-invoice-posting-and-matching.md) D5, R4, R8, Q11 |
 | Impacts | [scope.md](scope.md) SCP-IN-09; dummy ERP adapter; [SAPS-51](https://linear.app/jiringuyen/issue/SAPS-51) |
-| Supersedes / Superseded by | Extends [DEC-004](#dec-004) to Phase 2 |
+| Supersedes / Superseded by | Extends [DEC-004](#dec-004) to Phase 2; extended by [DEC-072](#dec-072) (PO date) |
 
 **Context:** MuleSoft and the ERP are not available yet (SCP-IN-15).
 
@@ -1761,3 +1764,84 @@ invoice is posted.
 
 **Consequences & follow-ups:** The release timer of [SAPS-52](../03-features/SAPS-52-processing-calendar.md) also sends
 `post_invoice` for invoices waiting in Posting.
+
+### DEC-071
+**[CR] Approval above the threshold only for non-trade PO and non-PO invoices**
+
+| Field | Value |
+|---|---|
+| Date | 2027-03-01 |
+| Category | Scope |
+| Status | confirmed |
+| Decided by | Product Owner (Customer) |
+| Source | [MTG-20270301-12](meetings/2027-03-01-non-trade-po-checks.md) D1, R1, R2, Q1 – Q3 |
+| Impacts | [scope.md](scope.md) SCP-IN-06; [SAPS-22](../03-features/SAPS-22-invoice-approval.md); [SAPS-49](../03-features/SAPS-49-straight-through-posting.md) BR-01; [SAPS-54](https://linear.app/jiringuyen/issue/SAPS-54) |
+| Supersedes / Superseded by | Partly supersedes [DEC-009](#dec-009) and [DEC-013](#dec-013) (trade PO invoices); refines [DEC-063](#dec-063) |
+
+**Context:** Every invoice with a total above the approval threshold waits for the Accounting Manager before posting
+([DEC-009](#dec-009), [DEC-013](#dec-013), [DEC-063](#dec-063)).
+
+**Decision:**
+- Trade PO invoices are not approved: they are posted when the workflow passes, whatever their total.
+- Non-trade PO invoices and non-PO invoices with a total amount (tax included) above the approval threshold (setting,
+  default 300 USD, [DEC-015](#dec-015)) are approved by an Accounting Manager before posting, as today.
+
+**Rationale:** Stated by the Product Owner; the meaning of the check and of "review" are the Solution Architect's proposals,
+accepted.
+
+**Consequences & follow-ups:** The approval threshold setting stays; its label says it applies to non-trade PO and non-PO
+invoices. Feature spec [SAPS-54](https://linear.app/jiringuyen/issue/SAPS-54).
+
+### DEC-072
+**Late PO check for non-trade PO invoices (EX14)**
+
+| Field | Value |
+|---|---|
+| Date | 2027-03-01 |
+| Category | Business |
+| Status | confirmed |
+| Decided by | Product Owner (Customer) |
+| Source | [MTG-20270301-12](meetings/2027-03-01-non-trade-po-checks.md) D2, R3, Q4, Q5, Q7 |
+| Impacts | [scope.md](scope.md) SCP-IN-03, SCP-IN-04, SCP-IN-09; [SAPS-54](https://linear.app/jiringuyen/issue/SAPS-54); dummy ERP data |
+| Supersedes / Superseded by | Extends [DEC-033](#dec-033), [DEC-035](#dec-035), [DEC-067](#dec-067) |
+
+**Context:** A PO issued after the invoice date means goods or services were ordered after they were invoiced.
+
+**Decision:**
+- For each line of a non-trade PO invoice, the date of its PO must not be later than the invoice date; the same day is
+  fine. Otherwise the new exception **EX14 Late PO** is raised on the line.
+- The PO date comes from the ERP; the dummy ERP data gets a PO date per PO.
+- EX14 goes to the exception queue and may be accepted as is; after the acceptance the workflow runs again and the invoice
+  is posted (or approved first).
+- Trade PO invoices are not checked.
+
+**Rationale:** Stated by the Product Owner; the details are the Solution Architect's proposals, accepted.
+
+**Consequences & follow-ups:** None.
+
+### DEC-073
+**Delayed invoice check for non-trade PO invoices (EX15)**
+
+| Field | Value |
+|---|---|
+| Date | 2027-03-01 |
+| Category | Business |
+| Status | confirmed |
+| Decided by | Product Owner (Customer) |
+| Source | [MTG-20270301-12](meetings/2027-03-01-non-trade-po-checks.md) D3, R4, Q4 – Q6, Q8 |
+| Impacts | [scope.md](scope.md) SCP-IN-03, SCP-IN-04; [SAPS-54](https://linear.app/jiringuyen/issue/SAPS-54) |
+| Supersedes / Superseded by | Extends [DEC-033](#dec-033), [DEC-035](#dec-035) |
+
+**Context:** Invoices that arrive long after their date need a person to look at them.
+
+**Decision:**
+- A non-trade PO invoice whose invoice date is before today minus 3 calendar months (today in the company's time zone) raises
+  the new exception **EX15 Delayed invoice**. Example: an invoice dated 2027-03-31 is not delayed on 2027-06-30 and is
+  delayed on 2027-07-01. The 3 months are fixed, not a setting.
+- A non-trade PO invoice without an invoice date raises EX15 with the message "no invoice date".
+- EX15 goes to the exception queue and may be accepted as is, like EX14.
+- Trade PO invoices are not checked.
+
+**Rationale:** Stated by the Product Owner; the details are the Solution Architect's proposals, accepted.
+
+**Consequences & follow-ups:** None.
