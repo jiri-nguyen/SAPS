@@ -1,6 +1,6 @@
 """Persistence port of exception handling (SAPS-20): one unit of work per operation, invoice row locked."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import datetime
@@ -9,7 +9,7 @@ from typing import Protocol
 from uuid import UUID
 
 from saps.domain.exception_handling import InvoiceChange, InvoiceData
-from saps.domain.invoices import ApprovalDecision, ExceptionCode, InvoiceStatus
+from saps.domain.invoices import ApprovalDecision, ApprovalReason, ExceptionCode, InvoiceStatus, InvoiceType
 from saps.ports.matching import OpenException
 from saps.ports.notifications import NotificationPort
 
@@ -28,6 +28,9 @@ class InvoiceForHandling:
     approval_threshold_applied: Decimal | None
     data: InvoiceData
     open_exceptions: tuple[OpenException, ...]
+    invoice_type: InvoiceType | None = None
+    company_code: str = ""
+    time_zone: str = "UTC"
 
     @property
     def open_codes(self) -> list[ExceptionCode]:
@@ -66,6 +69,20 @@ class ExceptionRepository(NotificationPort, Protocol):
     async def resolve(self, invoice: InvoiceForHandling, *, user_id: UUID, actor: str, now: datetime) -> None:
         """Accept the open exceptions as the user, each with the fingerprint of its values (SAPS-49 BR-05);
         the invoice goes to Matching and keeps its claim; record `RESOLVE`."""
+        ...
+
+    async def confirm_review(
+        self,
+        invoice: InvoiceForHandling,
+        *,
+        status: InvoiceStatus,
+        reasons: Sequence[ApprovalReason],
+        threshold: Decimal,
+        user_id: UUID,
+        actor: str,
+        now: datetime,
+    ) -> None:
+        """SAPS-50: accept the open exceptions; Pending approval or Posting at once, with the reasons."""
         ...
 
     async def reject(self, invoice: InvoiceForHandling, reason: str, *, actor: str, now: datetime) -> None:

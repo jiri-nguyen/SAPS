@@ -202,6 +202,9 @@ class Invoice(AuditMixin, Base):
     erp_document_number: Mapped[str | None] = mapped_column(String(50))  # SAPS-49: set when Posted
     posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     posting_held_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # DEC-070
+    approval_reasons: Mapped[list[str] | None] = mapped_column(
+        JSONB
+    )  # why it waits for the manager (DEC-075)
     file_name: Mapped[str] = mapped_column(String(255))
     file_content_type: Mapped[str] = mapped_column(String(100))
     file_size_bytes: Mapped[int] = mapped_column(BigInteger)
@@ -245,6 +248,8 @@ class InvoiceLine(AuditMixin, Base):
     do_number: Mapped[str | None] = mapped_column(String(50))  # as on the invoice (SAPS-51)
     matched_do_number: Mapped[str | None] = mapped_column(String(50))  # received lot of the last run
     pir_unit_price: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))
+    gl_account: Mapped[str | None] = mapped_column(String(20))  # non-PO invoices (SAPS-50, DEC-074)
+    cost_center: Mapped[str | None] = mapped_column(String(20))
 
     invoice: Mapped[Invoice] = relationship(back_populates="lines", lazy="raise")
 

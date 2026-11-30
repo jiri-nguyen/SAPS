@@ -56,6 +56,8 @@ class SqlPostingRepository:
                     ln.quantity,
                     ln.unit_price,
                     ln.line_amount,
+                    ln.gl_account,
+                    ln.cost_center,
                 )
                 for ln in sorted(invoice.lines, key=lambda line: line.line_number)
             ],

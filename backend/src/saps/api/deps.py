@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from saps.adapters.erp.factory import erp_adapter
 from saps.adapters.identity.oidc import OidcIdentityProvider
 from saps.adapters.persistence.db import get_engine, session_factory, set_tenant
 from saps.adapters.persistence.exception_repository import SqlExceptionUnitOfWork
@@ -31,6 +32,7 @@ from saps.application.processing_calendar import InvoiceHoldService, ProcessingC
 from saps.application.upload import UploadInvoiceService
 from saps.config import get_settings
 from saps.domain.users import AccessDeniedError, CurrentUser, Role, SessionPolicy, ensure_role
+from saps.ports.erp import ErpDataPort
 from saps.ports.file_storage import FileStoragePort
 from saps.ports.identity import IdentityProvider, IdentityProviderUnavailableError, TokenCipher
 from saps.ports.invoices import InvoiceReader
@@ -189,14 +191,21 @@ async def upload_service(
     return UploadInvoiceService(repository, repository, storage, queue, utc_now, max_size_bytes)
 
 
+def erp_data() -> ErpDataPort:
+    """The ERP Data Port of the SAPS API: the company's GL accounts and cost centers (SAPS-50)."""
+    settings = get_settings()
+    return erp_adapter(settings.erp_adapter, settings.fixtures_dir)
+
+
 async def exception_service(
     repository: Annotated[SqlInvoiceRepository, Depends(invoice_repository)],
     queue: Annotated[JobQueuePort, Depends(job_queue)],
+    erp: Annotated[ErpDataPort, Depends(erp_data)],
     user: User,
 ) -> ExceptionHandlingService:
     """SAPS-20: one transaction per operation, with its own sessions (the row lock ends with it)."""
     sessions = session_factory(app_engine(), user.tenant_id)
-    return ExceptionHandlingService(SqlExceptionUnitOfWork(sessions), repository, queue, utc_now)
+    return ExceptionHandlingService(SqlExceptionUnitOfWork(sessions), repository, queue, utc_now, erp)
 
 
 async def approval_service(

@@ -58,6 +58,13 @@ class ExceptionStatus(StrEnum):
     RESOLVED = "RESOLVED"
 
 
+class ApprovalReason(StrEnum):
+    """Why an invoice waits for the Accounting Manager (DEC-071, DEC-075)."""
+
+    ABOVE_THRESHOLD = "ABOVE_THRESHOLD"
+    DELAYED_INVOICE = "DELAYED_INVOICE"
+
+
 class ApprovalDecision(StrEnum):
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
@@ -75,7 +82,9 @@ _S = InvoiceStatus
 ALLOWED_TRANSITIONS: dict[InvoiceStatus, frozenset[InvoiceStatus]] = {
     _S.UPLOADED: frozenset({_S.MATCHING, _S.EXCEPTION, _S.ON_HOLD}),
     _S.MATCHING: frozenset({_S.EXCEPTION, _S.PENDING_APPROVAL, _S.POSTING}),
-    _S.EXCEPTION: frozenset({_S.MATCHING, _S.REJECTED}),
+    # Matching after a correction or an acceptance (DEC-063); Pending approval or Posting at once when
+    # the review of a non-PO invoice is confirmed (SAPS-50, DEC-076).
+    _S.EXCEPTION: frozenset({_S.MATCHING, _S.REJECTED, _S.PENDING_APPROVAL, _S.POSTING}),
     _S.PENDING_APPROVAL: frozenset({_S.POSTING, _S.REJECTED}),
     # Pending review and Completed exist only for invoices of earlier versions (DEC-063): the migration moves
     # Pending review to Posting.

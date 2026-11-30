@@ -18,6 +18,9 @@ class PostingLine:
     quantity: Decimal | None
     unit_price: Decimal | None
     line_amount: Decimal | None
+    gl_account: str | None = None
+    """Accounting assignment of a non-PO invoice line (SAPS-50, DEC-074)."""
+    cost_center: str | None = None
 
 
 @dataclass(frozen=True)

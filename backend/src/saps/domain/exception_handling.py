@@ -52,6 +52,8 @@ class LineData:
     unit_price: Decimal | None = None
     line_amount: Decimal | None = None
     do_number: str | None = None
+    gl_account: str | None = None  # SAPS-50: non-PO invoices only; not a matching field
+    cost_center: str | None = None
 
 
 @dataclass(frozen=True)

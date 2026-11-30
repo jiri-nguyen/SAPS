@@ -230,6 +230,7 @@ class SqlInvoiceRepository:
             rejected_reason=invoice.rejected_reason,
             erp_document_number=invoice.erp_document_number,
             posted_at=invoice.posted_at,
+            approval_reasons=tuple(invoice.approval_reasons) if invoice.approval_reasons else None,
             lines=[
                 InvoiceLineView(
                     ln.id,
@@ -246,6 +247,8 @@ class SqlInvoiceRepository:
                     ln.do_number,
                     ln.matched_do_number,
                     ln.pir_unit_price,
+                    ln.gl_account,
+                    ln.cost_center,
                 )
                 for ln in invoice.lines
             ],

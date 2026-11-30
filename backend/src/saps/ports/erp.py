@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from saps.domain.matching import GoodsReceiptLine, PurchaseOrder, PurchasingInfoRecord
+from saps.domain.non_po_review import AccountingValues
 
 
 class ErpDataPort(Protocol):
@@ -25,4 +26,8 @@ class ErpDataPort(Protocol):
         self, company_code: str, keys: Sequence[tuple[str, str]]
     ) -> list[PurchasingInfoRecord]:
         """Purchasing info records of the (vendor, material) pairs, all validity periods (SAPS-51)."""
+        ...
+
+    async def get_accounting_values(self, company_code: str) -> AccountingValues:
+        """The company's valid GL accounts and cost centers (SAPS-50, DEC-074)."""
         ...

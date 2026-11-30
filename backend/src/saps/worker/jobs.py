@@ -10,7 +10,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from saps.adapters.erp.dummy_erp import DummyErpAdapter
+from saps.adapters.erp.factory import erp_adapter
 from saps.adapters.erp.mock_posting import MockErpPostingAdapter
 from saps.adapters.extraction.dummy_extraction import DummyExtractionAdapter
 from saps.adapters.persistence.db import get_engine, session_factory
@@ -23,7 +23,6 @@ from saps.application.posting import PostingService, PostOutcome
 from saps.application.processing import FailedProcessingService, ProcessInvoiceService, ProcessOutcome
 from saps.config import Settings, get_settings
 from saps.domain.invoices import ExceptionCode, InvoiceStatus
-from saps.ports.erp import ErpDataPort
 from saps.ports.erp_posting import ErpPostingPort
 from saps.ports.extraction import ExtractionPort
 from saps.ports.job_queue import JobQueuePort
@@ -31,14 +30,6 @@ from saps.ports.job_queue import JobQueuePort
 log = logging.getLogger("saps.worker.matching")
 processing_log = logging.getLogger("saps.worker.processing")
 posting_log = logging.getLogger("saps.worker.posting")
-
-
-@lru_cache
-def erp_adapter(name: str, fixtures_dir: Path) -> ErpDataPort:
-    """Selected by ERP_ADAPTER; only `dummy` exists in the PoC (ADR-0001)."""
-    if name != "dummy":
-        raise ValueError(f"Unknown ERP_ADAPTER: {name}")
-    return DummyErpAdapter(fixtures_dir)
 
 
 @lru_cache
