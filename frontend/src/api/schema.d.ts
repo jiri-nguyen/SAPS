@@ -218,7 +218,7 @@ export interface paths {
          *     extraction (DEC-063): accepted exceptions are not raised again while the values they were raised on are unchanged;
          *     the result is `EXCEPTION` (a new problem, the claim stays), `PENDING_APPROVAL` (total above the approval
          *     threshold, DEC-009) or `POSTING`. Poll the invoice to see the result.
-         *     Only EX2, EX6, EX7 and EX9 may be accepted as is (DEC-035); if any other exception is open, `422`.
+         *     Only EX2, EX6, EX7, EX9, EX14 and EX15 may be accepted as is (DEC-035, DEC-072, DEC-073); if any other exception is open, `422`.
          */
         post: operations["resolveInvoiceExceptions"];
         delete?: never;
@@ -466,10 +466,10 @@ export interface components {
          */
         InvoiceType: "TRADE_PO" | "NON_TRADE_PO" | "NON_PO";
         /**
-         * @description Exception types (DEC-033; EX10 added in API 0.2.0; EX11 DO number missing, EX12 no purchasing info record, EX13 invalid DO number added in 0.9.0, DEC-068)
+         * @description Exception types (DEC-033; EX10 added in API 0.2.0; EX11 DO number missing, EX12 no purchasing info record, EX13 invalid DO number added in 0.9.0, DEC-068; EX14 late PO and EX15 delayed invoice added in 0.11.0, DEC-072, DEC-073)
          * @enum {string}
          */
-        ExceptionCode: "EX1" | "EX2" | "EX3" | "EX4" | "EX5" | "EX6" | "EX7" | "EX8" | "EX9" | "EX10" | "EX11" | "EX12" | "EX13";
+        ExceptionCode: "EX1" | "EX2" | "EX3" | "EX4" | "EX5" | "EX6" | "EX7" | "EX8" | "EX9" | "EX10" | "EX11" | "EX12" | "EX13" | "EX14" | "EX15";
         /** @enum {string} */
         ExceptionStatus: "OPEN" | "RESOLVED";
         /** @enum {string} */
@@ -715,6 +715,7 @@ export interface components {
         };
         MatchingSettings: {
             priceToleranceUsd: components["schemas"]["UnitPrice"];
+            /** @description Total amount above which a non-trade PO or non-PO invoice waits for an Accounting Manager (DEC-071); trade PO invoices are not approved */
             approvalThresholdUsd: components["schemas"]["Amount"];
             /** Format: date-time */
             readonly updatedAt: string;
