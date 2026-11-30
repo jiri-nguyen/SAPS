@@ -7,6 +7,7 @@ export type InvoiceSummaryPage = components["schemas"]["InvoiceSummaryPage"];
 export type InvoiceEvent = components["schemas"]["InvoiceEvent"];
 export type InvoiceUpdate = components["schemas"]["InvoiceUpdate"];
 export type InvoiceLineUpdate = components["schemas"]["InvoiceLineUpdate"];
+export type AccountingValues = components["schemas"]["AccountingValues"];
 
 /** An invoice with its version; send the ETag back as If-Match (SAPS-20 EC-02). */
 export interface Versioned {
@@ -94,6 +95,8 @@ export interface ExceptionApi {
   events(invoiceId: string): Promise<InvoiceEvent[]>;
   /** `downloadInvoiceFile`, for an iframe or image on the same origin. */
   fileUrl(invoiceId: string): string;
+  /** `getAccountingValues` (SAPS-50): GL accounts and cost centers of the company. */
+  accountingValues(): Promise<AccountingValues>;
 }
 
 const path = (invoiceId: string, rest = "") => `/v1/invoices/${encodeURIComponent(invoiceId)}${rest}`;
@@ -105,6 +108,9 @@ async function versioned(response: Response): Promise<Versioned> {
 export function createExceptionApi(fetchImpl: typeof fetch = fetch): ExceptionApi {
   const call = (url: string, init: RequestInit = {}) => apiFetch(url, init, fetchImpl);
   return {
+    async accountingValues() {
+      return (await (await call("/v1/accounting-values")).json()) as AccountingValues;
+    },
     async getVersioned(invoiceId) {
       return versioned(await call(path(invoiceId)));
     },

@@ -22,6 +22,8 @@ export interface LineValues {
   poNumber: string;
   poLineNumber: string;
   doNumber: string;
+  glAccount: string;
+  costCenter: string;
   quantity: string;
   unitPrice: string;
   lineAmount: string;
@@ -57,6 +59,8 @@ export function linesOf(invoice: Invoice): LineValues[] {
     poNumber: plain(line.poNumber),
     poLineNumber: line.poLineNumber == null ? "" : String(line.poLineNumber),
     doNumber: plain(line.doNumber),
+    glAccount: plain(line.glAccount),
+    costCenter: plain(line.costCenter),
     quantity: line.quantity == null ? "" : decimal(line.quantity, 0),
     unitPrice: amount(line.unitPrice),
     lineAmount: amount(line.lineAmount),
@@ -71,6 +75,8 @@ export function emptyLine(lines: readonly LineValues[]): LineValues {
     poNumber: "",
     poLineNumber: "",
     doNumber: "",
+    glAccount: "",
+    costCenter: "",
     quantity: "",
     unitPrice: "",
     lineAmount: "",
@@ -85,6 +91,8 @@ function lineUpdate(line: LineValues): InvoiceLineUpdate {
     poNumber: value(line.poNumber) || null,
     poLineNumber: value(line.poLineNumber) ? Number(line.poLineNumber) : null,
     doNumber: value(line.doNumber) || null,
+    glAccount: value(line.glAccount) || null,
+    costCenter: value(line.costCenter) || null,
     ...(value(line.quantity) ? { quantity: value(line.quantity) } : {}),
     ...(value(line.unitPrice) ? { unitPrice: value(line.unitPrice) } : {}),
     ...(value(line.lineAmount) ? { lineAmount: value(line.lineAmount) } : {}),

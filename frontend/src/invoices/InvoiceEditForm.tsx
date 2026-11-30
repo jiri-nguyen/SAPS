@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 
-import type { InvoiceUpdate } from "../api/exceptions";
+import type { AccountingValues, InvoiceUpdate } from "../api/exceptions";
 import type { Invoice } from "../api/invoices";
 import {
   HEADER_FIELDS,
@@ -25,17 +25,27 @@ const LINE_COLUMNS: readonly { key: keyof LineValues; label: string }[] = [
 ];
 
 /** Correct header fields and lines (SAPS-20 BR-04); a matching-field change sends the invoice to re-matching. */
+const ASSIGNMENT_COLUMNS: readonly { key: "glAccount" | "costCenter"; label: string }[] = [
+  { key: "glAccount", label: "GL account" },
+  { key: "costCenter", label: "Cost center" },
+];
+
 export function InvoiceEditForm({
   invoice,
   busy,
   onSave,
   onCancel,
+  accounting,
 }: {
   invoice: Invoice;
   busy: boolean;
   onSave: (body: InvoiceUpdate) => void;
   onCancel: () => void;
+  /** The company's GL accounts and cost centers; non-PO invoices get them per line (SAPS-50). */
+  accounting?: AccountingValues;
 }) {
+  const nonPo = invoice.invoiceType === "NON_PO";
+  const options = { glAccount: accounting?.glAccounts ?? [], costCenter: accounting?.costCenters ?? [] };
   const [original] = useState(() => ({ header: headerOf(invoice), lines: linesOf(invoice) }));
   const [header, setHeader] = useState(original.header);
   const [lines, setLines] = useState<LineValues[]>(() =>
@@ -86,6 +96,7 @@ export function InvoiceEditForm({
               {LINE_COLUMNS.map((column) => (
                 <th key={column.key}>{column.label}</th>
               ))}
+              {nonPo && ASSIGNMENT_COLUMNS.map((column) => <th key={column.key}>{column.label}</th>)}
               <th />
             </tr>
           </thead>
@@ -101,6 +112,23 @@ export function InvoiceEditForm({
                     />
                   </td>
                 ))}
+                {nonPo &&
+                  ASSIGNMENT_COLUMNS.map((column) => (
+                    <td key={column.key}>
+                      <select
+                        aria-label={`${column.label}, row ${index + 1}`}
+                        value={line[column.key]}
+                        onChange={(e) => setLine(index, column.key, e.target.value)}
+                      >
+                        <option value="">—</option>
+                        {options[column.key].map((option) => (
+                          <option key={option.code} value={option.code}>
+                            {option.code} {option.name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  ))}
                 <td>
                   <button
                     type="button"

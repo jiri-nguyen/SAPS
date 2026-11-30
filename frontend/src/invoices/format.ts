@@ -16,6 +16,12 @@ export const STATUS_LABEL: Record<InvoiceStatus, string> = {
   ON_HOLD: "On hold",
 };
 
+/** Why an invoice waits for the Accounting Manager (DEC-071, DEC-075). */
+export const APPROVAL_REASON_LABEL: Record<components["schemas"]["ApprovalReason"], string> = {
+  ABOVE_THRESHOLD: "Total above the approval threshold",
+  DELAYED_INVOICE: "Invoice more than 3 months old",
+};
+
 /** Exception types (DEC-033, DEC-068, DEC-072, DEC-073). */
 export const EXCEPTION_TITLE: Record<ExceptionCode, string> = {
   EX1: "Invoice unreadable",
