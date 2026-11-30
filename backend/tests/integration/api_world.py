@@ -14,14 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from saps.adapters.persistence.db import dispose_engines, session_factory
 from saps.adapters.persistence.models import Invoice, Notification, UserAccount
-from saps.api.deps import current_user, file_storage, job_queue
+from saps.api.deps import current_user, erp_data, file_storage, job_queue
 from saps.api.main import create_app
 from saps.config import get_settings
 from saps.domain.invoices import NotificationType
 from saps.domain.users import CurrentUser
 from tests.fakes import MemoryQueue, MemoryStorage
 from tests.integration.db_urls import use_database
-from tests.integration.pipeline import FIXTURES, World, new_world, process, rematch, uploaded
+from tests.integration.pipeline import ERP, FIXTURES, World, new_world, process, rematch, uploaded
 
 ORIGIN = "http://localhost:5173"
 USER_HEADER = "X-Test-User"
@@ -140,6 +140,7 @@ async def make_api(
         app.dependency_overrides[current_user] = user_of_request
         app.dependency_overrides[file_storage] = lambda: api.storage
         app.dependency_overrides[job_queue] = lambda: api.queue
+        app.dependency_overrides[erp_data] = lambda: ERP  # the vn demo catalogue for the random test company
         try:
             yield api
         finally:

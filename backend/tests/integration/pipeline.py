@@ -20,6 +20,7 @@ from saps.application.matching import MatchingService, MatchOutcome
 from saps.application.processing import ProcessInvoiceService, ProcessOutcome
 from saps.domain.invoices import InvoiceStatus
 from saps.domain.matching import GoodsReceiptLine, PurchaseOrder, PurchasingInfoRecord
+from saps.domain.non_po_review import AccountingValues
 from saps.domain.users import CurrentUser, Role
 
 FIXTURES = Path(__file__).parents[2] / "fixtures"
@@ -47,6 +48,9 @@ class _AnyCompanyErp:
         self, company_code: str, keys: Sequence[tuple[str, str]]
     ) -> list[PurchasingInfoRecord]:
         return await self._erp.get_purchasing_info_records(self._company, keys)
+
+    async def get_accounting_values(self, company_code: str) -> AccountingValues:
+        return await self._erp.get_accounting_values(self._company)
 
 
 ERP = _AnyCompanyErp(DummyErpAdapter(FIXTURES))
