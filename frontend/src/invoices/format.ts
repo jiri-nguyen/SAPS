@@ -16,7 +16,7 @@ export const STATUS_LABEL: Record<InvoiceStatus, string> = {
   ON_HOLD: "On hold",
 };
 
-/** Exception types (DEC-033, DEC-068). */
+/** Exception types (DEC-033, DEC-068, DEC-072, DEC-073). */
 export const EXCEPTION_TITLE: Record<ExceptionCode, string> = {
   EX1: "Invoice unreadable",
   EX2: "Non-PO invoice",
@@ -31,6 +31,8 @@ export const EXCEPTION_TITLE: Record<ExceptionCode, string> = {
   EX11: "DO number missing",
   EX12: "No purchasing info record",
   EX13: "Invalid DO number",
+  EX14: "Late PO",
+  EX15: "Delayed invoice",
 };
 
 /** "Title: message", without repeating the title when the message already starts with it. */
@@ -40,7 +42,7 @@ export function exceptionText(code: ExceptionCode, message: string): string {
 }
 
 /** SAPS-20 BR-06 (DEC-035): the others need corrected data or a rejection. */
-const ACCEPTABLE_AS_IS: ReadonlySet<ExceptionCode> = new Set(["EX2", "EX6", "EX7", "EX9"]);
+const ACCEPTABLE_AS_IS: ReadonlySet<ExceptionCode> = new Set(["EX2", "EX6", "EX7", "EX9", "EX14", "EX15"]);
 
 export function refusedCodes(codes: readonly ExceptionCode[]): ExceptionCode[] {
   return [...new Set(codes.filter((code) => !ACCEPTABLE_AS_IS.has(code)))].sort(
