@@ -12,7 +12,7 @@ pytestmark = pytest.mark.integration
 
 PATH = "/v1/matching-settings"
 DS01 = "ds-01/invoices/ds-01-trade-po.pdf"  # matched
-DS03 = "ds-03/invoices/ds-03-above-threshold.pdf"  # 495.00 → Pending approval
+DS26 = "ds-26/invoices/ds-26-non-trade-above-threshold.pdf"  # non-trade, 440.00 → Pending approval (SAPS-54)
 DS12 = "ds-12/invoices/ds-12-price-outside-tolerance.pdf"  # EX6
 DS18 = "ds-18/invoices/ds-18-settings-tolerance.pdf"  # 50.80 vs 50.00: EX6 at 0.5, matches at 1.00
 
@@ -159,7 +159,7 @@ async def test_ds18_matches_after_the_tolerance_is_raised(api: Api) -> None:
 
 
 async def test_a_higher_threshold_does_not_move_an_invoice_already_waiting(api: Api) -> None:
-    waiting = await api.sample(DS03)
+    waiting = await api.sample(DS26)
     assert (await api.get(waiting))["status"] == "PENDING_APPROVAL"
     assert (await _put(api, "manager", "0.5", "1000")).status_code == 200
     body = await api.get(waiting)

@@ -300,3 +300,33 @@ async def test_missing_file_or_invoice(api: Api) -> None:
     missing = await api.request("alice", "GET", f"/v1/invoices/{invoice_id}/file")
     assert missing.status_code == 404 and missing.json()["detail"] == "The invoice file is not available."
     assert (await api.request("alice", "GET", f"/v1/invoices/{uuid.uuid4()}/file")).status_code == 404
+
+
+# SAPS-54 TS-06: late PO and delayed invoice are accepted as is, the workflow runs again ---------------------
+
+
+@pytest.mark.parametrize(
+    ("sample", "code"),
+    [("ds-27/invoices/ds-27-late-po.pdf", "EX14"), ("ds-28/invoices/ds-28-delayed-invoice.pdf", "EX15")],
+)
+async def test_ds27_ds28_accepted_as_is_are_posted(api: Api, sample: str, code: str) -> None:
+    invoice_id = await api.sample(sample)
+    assert [e["code"] for e in (await api.get(invoice_id))["exceptions"] if e["status"] == "OPEN"] == [code]
+    assert (await api.claim("alice", invoice_id)).status_code == 200
+    response = await api.resolve("alice", invoice_id)
+    assert response.status_code == 202, response.text
+    await api.rematch(invoice_id)  # the accepted exception is not raised again (SAPS-49 BR-05)
+    invoice = await api.get(invoice_id)
+    assert invoice["status"] == "POSTING" and invoice["assignedTo"] is None  # below the threshold
+
+
+async def test_ds28_a_newer_invoice_date_clears_the_delay(api: Api) -> None:  # SAPS-54 BR-08
+    invoice_id = await api.sample("ds-28/invoices/ds-28-delayed-invoice.pdf")
+    assert (await api.claim("alice", invoice_id)).status_code == 200
+    response = await api.update("alice", invoice_id, {"invoiceDate": "2027-08-02"})
+    assert response.status_code == 202  # the invoice date is a matching field (DEC-069)
+    await api.rematch(invoice_id)
+    invoice = await api.get(invoice_id)
+    assert invoice["status"] == "POSTING"
+    [ex15] = [e for e in invoice["exceptions"] if e["code"] == "EX15"]
+    assert ex15["status"] == "RESOLVED" and ex15["resolvedBy"] is None  # resolved by the re-run

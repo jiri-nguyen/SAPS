@@ -328,7 +328,7 @@ async def test_reject_needs_a_reason(api: Api) -> None:  # EC-09
 
 async def test_a_member_cannot_reject_an_invoice_waiting_for_approval(api: Api) -> None:
     invoice_id = await api.sample(
-        "ds-03/invoices/ds-03-above-threshold.pdf"
+        "ds-26/invoices/ds-26-non-trade-above-threshold.pdf"
     )  # a manager rejects it (SAPS-22)
     response = await api.reject("alice", invoice_id)
     assert response.status_code == 409 and "Pending approval" in response.json()["detail"]

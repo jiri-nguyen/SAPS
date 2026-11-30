@@ -14,12 +14,12 @@ from tests.integration.api_world import Api
 
 pytestmark = pytest.mark.integration
 
-DS03 = "ds-03/invoices/ds-03-above-threshold.pdf"  # matched, total 495.00 → Pending approval
+DS26 = "ds-26/invoices/ds-26-non-trade-above-threshold.pdf"  # non-trade, 440.00 → Pending approval (SAPS-54)
 DS08 = "ds-08/invoices/ds-08-non-po.pdf"  # non-PO, 450.00 → EX2, accepted by a member → Pending approval
 DS12 = "ds-12/invoices/ds-12-price-outside-tolerance.pdf"  # Exception
 
 
-async def _waiting(api: Api, sample: str = DS03) -> uuid.UUID:
+async def _waiting(api: Api, sample: str = DS26) -> uuid.UUID:
     invoice_id = await api.sample(sample)
     assert (await api.get(invoice_id))["status"] == "PENDING_APPROVAL"
     return invoice_id

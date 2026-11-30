@@ -19,7 +19,7 @@ pytestmark = pytest.mark.integration
 
 PATH = "/v1/notifications"
 DS13 = "ds-13/invoices/ds-13-quantity-above-expected.pdf"  # → Exception (EX7)
-DS03 = "ds-03/invoices/ds-03-above-threshold.pdf"  # → Pending approval
+DS26 = "ds-26/invoices/ds-26-non-trade-above-threshold.pdf"  # → Pending approval
 DS12 = "ds-12/invoices/ds-12-price-outside-tolerance.pdf"  # → Exception (EX6)
 
 
@@ -74,7 +74,7 @@ async def test_the_exception_reaches_the_members_and_not_the_manager(api: Api) -
 
 
 async def test_exception_and_approval_notify_the_right_roles_newest_first(api: Api) -> None:
-    waiting = await api.sample(DS03)
+    waiting = await api.sample(DS26)
     assert await _types(api, "manager") == ["APPROVAL_REQUESTED"]
     assert await _types(api, "manager2") == ["APPROVAL_REQUESTED"]
     assert await _types(api, "alice") == []  # members are not asked for an approval
@@ -177,7 +177,7 @@ async def test_bad_page_parameters_are_a_bad_request(api: Api) -> None:
 
 
 async def test_the_manager_can_use_the_inbox_too(api: Api) -> None:
-    waiting = await api.sample(DS03)
+    waiting = await api.sample(DS26)
     [item] = (await _list(api, "manager"))["items"]
     assert item["invoiceId"] == str(waiting)
     assert (await api.request("manager", "POST", f"{PATH}/{item['id']}/read")).status_code == 204

@@ -97,7 +97,7 @@ async def test_unknown_file_raises_ex1_and_notifies_members(engine: AsyncEngine)
 DEMO_OUTCOMES = {
     "ds-01/invoices/ds-01-trade-po.pdf": ("POSTING", ()),
     "ds-02/invoices/ds-02-non-trade-po.jpg": ("POSTING", ()),
-    "ds-03/invoices/ds-03-above-threshold.pdf": ("PENDING_APPROVAL", ()),
+    "ds-03/invoices/ds-03-above-threshold.pdf": ("POSTING", ()),  # trade: no approval (SAPS-54 BR-01)
     "ds-04/invoices/ds-04-first-delivery.pdf": ("POSTING", ()),
     "ds-04/invoices/ds-04-second-delivery.pdf": ("POSTING", ()),
     "ds-05/invoices/ds-05-two-pos.pdf": ("POSTING", ()),
@@ -122,6 +122,9 @@ DEMO_OUTCOMES = {
     "ds-23/invoices/ds-23-invalid-do-number.pdf": ("EXCEPTION", ("EX13",)),
     "ds-24/invoices/ds-24-no-purchasing-info-record.pdf": ("EXCEPTION", ("EX12",)),
     "ds-25/invoices/ds-25-po-not-open.pdf": ("EXCEPTION", ("EX4",)),
+    "ds-26/invoices/ds-26-non-trade-above-threshold.pdf": ("PENDING_APPROVAL", ()),  # SAPS-54
+    "ds-27/invoices/ds-27-late-po.pdf": ("EXCEPTION", ("EX14",)),
+    "ds-28/invoices/ds-28-delayed-invoice.pdf": ("EXCEPTION", ("EX15",)),
 }
 
 
