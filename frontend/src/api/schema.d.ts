@@ -212,9 +212,16 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Accept the open exceptions as is and run the workflow again
-         * @description For an invoice in status `EXCEPTION` claimed by the caller, e.g. a reviewed non-PO invoice (EX2, DEC-006).
-         *     The open exceptions are resolved by the caller, the status becomes `MATCHING` and the workflow runs again without
+         * Accept the open exceptions as is, or confirm the review of a non-PO invoice
+         * @description For an invoice in status `EXCEPTION` claimed by the caller.
+         *
+         *     **Non-PO invoice with EX2 open ("Confirm review", SAPS-50, DEC-074 – DEC-076):** the invoice date and, on every line,
+         *     a GL account and a cost center from `getAccountingValues` are required, else `422` naming every missing item
+         *     (`errors[].field` such as `lines[0].glAccount`). The workflow does not run again: the answer is `200` with
+         *     `PENDING_APPROVAL` (reasons in `approvalReasons`: total above the approval threshold, invoice more than 3 months old)
+         *     or `POSTING`.
+         *
+         *     **Other invoices:** the open exceptions are resolved by the caller, the status becomes `MATCHING` and the workflow runs again without
          *     extraction (DEC-063): accepted exceptions are not raised again while the values they were raised on are unchanged;
          *     the result is `EXCEPTION` (a new problem, the claim stays), `PENDING_APPROVAL` (total above the approval
          *     threshold, DEC-009) or `POSTING`. Poll the invoice to see the result.
@@ -424,6 +431,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/accounting-values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Valid GL accounts and cost centers of the caller's company
+         * @description Read from the ERP (dummy ERP data until SAPS-48). Used for the accounting assignment of non-PO invoice lines (SAPS-50, DEC-074).
+         */
+        get: operations["getAccountingValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/matching-settings": {
         parameters: {
             query?: never;
@@ -470,6 +497,19 @@ export interface components {
          * @enum {string}
          */
         ExceptionCode: "EX1" | "EX2" | "EX3" | "EX4" | "EX5" | "EX6" | "EX7" | "EX8" | "EX9" | "EX10" | "EX11" | "EX12" | "EX13" | "EX14" | "EX15";
+        /**
+         * @description `ABOVE_THRESHOLD` total above the approval threshold (DEC-071); `DELAYED_INVOICE` non-PO invoice more than 3 months old (DEC-075)
+         * @enum {string}
+         */
+        ApprovalReason: "ABOVE_THRESHOLD" | "DELAYED_INVOICE";
+        AccountingValue: {
+            code: string;
+            name: string;
+        };
+        AccountingValues: {
+            glAccounts: components["schemas"]["AccountingValue"][];
+            costCenters: components["schemas"]["AccountingValue"][];
+        };
         /** @enum {string} */
         ExceptionStatus: "OPEN" | "RESOLVED";
         /** @enum {string} */
@@ -580,6 +620,8 @@ export interface components {
             rejectedReason?: string | null;
             /** @description ERP document of the posting; set when the status is POSTED (SAPS-49) */
             erpDocumentNumber?: string | null;
+            /** @description Why the invoice needs (or needed) the Accounting Manager's approval (DEC-071, DEC-075) */
+            approvalReasons?: components["schemas"]["ApprovalReason"][] | null;
             /** Format: date-time */
             postedAt?: string | null;
             lines: components["schemas"]["InvoiceLine"][];
@@ -617,6 +659,10 @@ export interface components {
             lineAmount?: components["schemas"]["Amount"] | null;
             /** @description Delivery order (DO) number as on the invoice; selects the received lot of a trade PO line with several goods receipts (DEC-065) */
             doNumber?: string | null;
+            /** @description GL account of a non-PO invoice line, from getAccountingValues (DEC-074) */
+            glAccount?: string | null;
+            /** @description Cost center of a non-PO invoice line, from getAccountingValues (DEC-074) */
+            costCenter?: string | null;
             /** @description DO number of the received lot used in the last matching run (trade PO lines) */
             readonly matchedDoNumber?: string | null;
             matchStatus: components["schemas"]["MatchStatus"];
@@ -671,6 +717,10 @@ export interface components {
             unitPrice?: components["schemas"]["UnitPrice"];
             lineAmount?: components["schemas"]["Amount"];
             doNumber?: string | null;
+            /** @description Non-PO invoices only; else 422 */
+            glAccount?: string | null;
+            /** @description Non-PO invoices only; else 422 */
+            costCenter?: string | null;
         };
         ApprovalCreate: {
             decision: components["schemas"]["ApprovalDecision"];
@@ -1319,6 +1369,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Review of a non-PO invoice confirmed; next status `PENDING_APPROVAL` or `POSTING` */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
             /** @description Exceptions accepted; the workflow runs again (status `MATCHING`) */
             202: {
                 headers: {
@@ -1646,6 +1706,31 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["UnprocessableEntity"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getAccountingValues: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Propagated to logs and to the SAPS Worker; generated if absent */
+                "X-Correlation-Id"?: components["parameters"]["CorrelationId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The valid values */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingValues"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             500: components["responses"]["InternalError"];
         };
     };

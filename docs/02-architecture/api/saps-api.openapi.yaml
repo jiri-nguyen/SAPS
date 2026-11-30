@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: SAPS API
-  version: "0.11.0"
+  version: "0.12.0"
   description: |
     HTTP API of Smart-AP-Suite, called by the SAPS Web App. Covers sign-in, invoice upload and mail intake, the exception queue,
     approval, posting to the ERP, notifications and matching settings.
@@ -396,10 +396,17 @@ paths:
       - $ref: "#/components/parameters/InvoiceId"
     post:
       operationId: resolveInvoiceExceptions
-      summary: Accept the open exceptions as is and run the workflow again
+      summary: Accept the open exceptions as is, or confirm the review of a non-PO invoice
       description: |
-        For an invoice in status `EXCEPTION` claimed by the caller, e.g. a reviewed non-PO invoice (EX2, DEC-006).
-        The open exceptions are resolved by the caller, the status becomes `MATCHING` and the workflow runs again without
+        For an invoice in status `EXCEPTION` claimed by the caller.
+
+        **Non-PO invoice with EX2 open ("Confirm review", SAPS-50, DEC-074 – DEC-076):** the invoice date and, on every line,
+        a GL account and a cost center from `getAccountingValues` are required, else `422` naming every missing item
+        (`errors[].field` such as `lines[0].glAccount`). The workflow does not run again: the answer is `200` with
+        `PENDING_APPROVAL` (reasons in `approvalReasons`: total above the approval threshold, invoice more than 3 months old)
+        or `POSTING`.
+
+        **Other invoices:** the open exceptions are resolved by the caller, the status becomes `MATCHING` and the workflow runs again without
         extraction (DEC-063): accepted exceptions are not raised again while the values they were raised on are unchanged;
         the result is `EXCEPTION` (a new problem, the claim stays), `PENDING_APPROVAL` (total above the approval
         threshold, DEC-009) or `POSTING`. Poll the invoice to see the result.
@@ -410,6 +417,13 @@ paths:
         - $ref: "#/components/parameters/IfMatch"
         - $ref: "#/components/parameters/CorrelationId"
       responses:
+        "200":
+          description: Review of a non-PO invoice confirmed; next status `PENDING_APPROVAL` or `POSTING`
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invoice" }
         "202":
           description: Exceptions accepted; the workflow runs again (status `MATCHING`)
           headers:
@@ -680,6 +694,24 @@ paths:
         "422": { $ref: "#/components/responses/UnprocessableEntity" }
         "500": { $ref: "#/components/responses/InternalError" }
 
+  /v1/accounting-values:
+    get:
+      operationId: getAccountingValues
+      summary: Valid GL accounts and cost centers of the caller's company
+      description: Read from the ERP (dummy ERP data until SAPS-48). Used for the accounting assignment of non-PO invoice lines (SAPS-50, DEC-074).
+      tags: [Invoices]
+      x-roles: [ACCOUNTING_MEMBER, ACCOUNTING_MANAGER]
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: The valid values
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountingValues" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
   /v1/matching-settings:
     get:
       operationId: getMatchingSettings
@@ -787,6 +819,22 @@ components:
       type: string
       enum: [EX1, EX2, EX3, EX4, EX5, EX6, EX7, EX8, EX9, EX10, EX11, EX12, EX13, EX14, EX15]
       description: Exception types (DEC-033; EX10 added in API 0.2.0; EX11 DO number missing, EX12 no purchasing info record, EX13 invalid DO number added in 0.9.0, DEC-068; EX14 late PO and EX15 delayed invoice added in 0.11.0, DEC-072, DEC-073)
+    ApprovalReason:
+      type: string
+      enum: [ABOVE_THRESHOLD, DELAYED_INVOICE]
+      description: "`ABOVE_THRESHOLD` total above the approval threshold (DEC-071); `DELAYED_INVOICE` non-PO invoice more than 3 months old (DEC-075)"
+    AccountingValue:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, maxLength: 20 }
+        name: { type: string, maxLength: 100 }
+    AccountingValues:
+      type: object
+      required: [glAccounts, costCenters]
+      properties:
+        glAccounts: { type: array, items: { $ref: "#/components/schemas/AccountingValue" } }
+        costCenters: { type: array, items: { $ref: "#/components/schemas/AccountingValue" } }
     ExceptionStatus:
       type: string
       enum: [OPEN, RESOLVED]
@@ -908,6 +956,10 @@ components:
         file: { $ref: "#/components/schemas/InvoiceFile" }
         rejectedReason: { type: [string, "null"], maxLength: 1000 }
         erpDocumentNumber: { type: [string, "null"], maxLength: 50, description: "ERP document of the posting; set when the status is POSTED (SAPS-49)" }
+        approvalReasons:
+          description: Why the invoice needs (or needed) the Accounting Manager's approval (DEC-071, DEC-075)
+          type: [array, "null"]
+          items: { $ref: "#/components/schemas/ApprovalReason" }
         postedAt: { type: [string, "null"], format: date-time }
         lines:
           type: array
@@ -940,6 +992,8 @@ components:
         unitPrice: { oneOf: [{ $ref: "#/components/schemas/UnitPrice" }, { type: "null" }] }
         lineAmount: { oneOf: [{ $ref: "#/components/schemas/Amount" }, { type: "null" }] }
         doNumber: { type: [string, "null"], maxLength: 50, description: "Delivery order (DO) number as on the invoice; selects the received lot of a trade PO line with several goods receipts (DEC-065)" }
+        glAccount: { type: [string, "null"], maxLength: 20, description: "GL account of a non-PO invoice line, from getAccountingValues (DEC-074)" }
+        costCenter: { type: [string, "null"], maxLength: 20, description: "Cost center of a non-PO invoice line, from getAccountingValues (DEC-074)" }
         matchedDoNumber: { type: [string, "null"], readOnly: true, description: "DO number of the received lot used in the last matching run (trade PO lines)" }
         matchStatus: { $ref: "#/components/schemas/MatchStatus" }
         pirUnitPrice:
@@ -1001,6 +1055,8 @@ components:
         unitPrice: { $ref: "#/components/schemas/UnitPrice" }
         lineAmount: { $ref: "#/components/schemas/Amount" }
         doNumber: { type: [string, "null"], maxLength: 50 }
+        glAccount: { type: [string, "null"], maxLength: 20, description: "Non-PO invoices only; else 422" }
+        costCenter: { type: [string, "null"], maxLength: 20, description: "Non-PO invoices only; else 422" }
     ApprovalCreate:
       type: object
       required: [decision]
