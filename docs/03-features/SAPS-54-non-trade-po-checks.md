@@ -5,7 +5,7 @@ status: draft            # draft | in-review | approved | deprecated
 owner: "Claude Code (developer)"
 reviewers: ["Solution Architect / Tech Lead (our company)"]
 last_updated: 2027-03-01
-related: [MTG-20270301-12, SCP-IN-03, SCP-IN-04, SCP-IN-06, SCP-IN-09, DEC-009, DEC-015, DEC-033, DEC-035, DEC-063, DEC-067, DEC-069, DEC-071, DEC-072, DEC-073, SAPS-19, SAPS-20, SAPS-22, SAPS-28, SAPS-49, SAPS-51]
+related: [MTG-20270301-12, MTG-20270301-13, SCP-IN-03, SCP-IN-04, SCP-IN-06, SCP-IN-09, DEC-009, DEC-015, DEC-033, DEC-035, DEC-063, DEC-067, DEC-069, DEC-071, DEC-072, DEC-073, SAPS-19, SAPS-20, SAPS-22, SAPS-28, SAPS-49, SAPS-51]
 ---
 
 # SAPS-54 — Approval by invoice type, late PO and delayed invoice checks
@@ -39,7 +39,7 @@ EX14 and EX15 may be accepted as is; the workflow then runs again and the invoic
 | BR-03 | **Delayed invoice.** A non-trade PO invoice is delayed when its invoice date is before *today minus 3 calendar months*; today is the day of the company's time zone. Subtracting months keeps the day, or takes the last day of a shorter month (2027-05-31 − 3 months = 2027-02-28). EX15 is one header-level exception: "The invoice date {date} is more than 3 months before today ({today})." No invoice date → EX15 "The invoice has no invoice date." | DEC-073 |
 | BR-04 | **Order of the checks.** EX14 does not skip the other line checks (price, quantity); EX15 does not skip any check. All problems are reported together (SAPS-19 EC-10). Trade PO and non-PO invoices get neither check. | DEC-072, DEC-073 |
 | BR-05 | **Acceptance.** EX14 and EX15 may be accepted as is (added to `ACCEPTABLE_AS_IS`). Their fingerprint (SAPS-49 BR-05) also holds the invoice date, so a changed invoice date raises them again; for EX15 it does not hold *today*, so an accepted EX15 stays accepted on later days. | DEC-072, DEC-073, DEC-063 |
-| BR-06 | **PO date.** The ERP Data Port returns a PO date with every PO. The dummy ERP fixtures require `po_date` for every PO; the fixtures of the existing scenarios get dates before their invoice dates, so their results do not change. | DEC-072, DEC-067 |
+| BR-06 | **PO date.** The ERP Data Port returns a PO date with every PO. The dummy ERP fixtures require `po_date` for every PO; the fixtures of the existing scenarios get dates before their invoice dates and non-trade invoice dates that are not delayed, so their results do not change (§3.8). | DEC-072, DEC-067 |
 | BR-07 | **Settings.** The approval threshold stays a matching setting (default 300 USD, SAPS-28); the settings screen says it applies to non-trade PO and non-PO invoices. | DEC-071, DEC-015 |
 | BR-08 | **Re-matching.** The invoice date is already a matching field (DEC-069): correcting it re-runs the checks. | DEC-069 |
 
@@ -49,7 +49,7 @@ EX14 and EX15 may be accepted as is; the workflow then runs again and the invoic
 | [NFR-SCAL-001](../01-requirements/nfr.md#nfr-scal-001) | No new ERP call: the PO date comes with the POs already read. |
 
 ### 2.3 Out of Scope
-- An invoice dated in the future (no rule was asked; Q2).
+- An invoice dated in the future: not checked (Q2).
 - A setting for the 3 months (fixed, DEC-073).
 - Late PO or delayed invoice checks for trade PO or non-PO invoices (DEC-072, DEC-073).
 
@@ -131,12 +131,17 @@ Contract version 0.10.0 → **0.11.0** ([saps-api.openapi.yaml](../02-architectu
 - Sensitive data: PO dates are Confidential like other PO data; not logged.
 
 ### 3.8 Configuration & Feature Flags
-| Key | Purpose | Default | Per environment |
-|---|---|---|---|
-| `BUSINESS_DATE` | Fixes *today* of the delayed invoice check (Q1) | empty = the real day of the company's time zone | CI and the demo: a fixed date, so the fixture dates never age |
+None. *Today* is always the real day of the company's time zone (Q1: no override setting).
 
-Fixtures:
-- `po_date` on every PO of `backend/fixtures/*/erp/erp.json` (before the invoice dates).
+Fixtures (Q1: fixtures instead of a setting):
+- `po_date` on every PO of `backend/fixtures/*/erp/erp.json`, before the invoice dates.
+- The non-trade PO samples that must not be delayed (DS-02, DS-11, DS-16, DS-18, DS-26, DS-27) get an invoice date of
+  **2027-08-02**: not delayed today (an invoice in the future is not checked, Q2) and not delayed on the demo day
+  (2027-08-30, limit 2027-05-30). Their PDFs and the manifest are regenerated.
+- DS-28 (delayed invoice) is dated **2026-01-15**: delayed today and on the demo day.
+- DS-27 (late PO) has a PO dated after its invoice date.
+- A fixture check (unit test) fails when a non-trade sample other than DS-28 would be delayed on the demo day, so the dates
+  are refreshed before they age (after 2027-11-02 they would; recorded as technical debt in arc42 §11).
 - DS-16 (rejection at approval) moves to a non-trade PO: a trade PO invoice no longer waits for approval.
 - New scenarios: DS-26 non-trade PO invoice above the threshold (Pending approval → approved → Posted), DS-27 late PO
   (EX14, accepted → Posted), DS-28 delayed invoice (EX15). DS-03 (trade PO above the threshold) now ends in Posted
@@ -160,7 +165,7 @@ Fixtures:
 | TS-04 | Fingerprints of EX14 and EX15 with the invoice date; accepted EX15 stays accepted on a later day | Unit | BR-05, EC-07 |
 | TS-05 | Worker with PostgreSQL: today in the company's time zone around midnight | Integration | EC-05 |
 | TS-06 | Accept EX14 and EX15 as is → re-run → Posting or Pending approval | Integration | BR-05, EC-10 |
-| TS-07 | Fixtures: `po_date` required; DS-01 … DS-25 keep their results except DS-03 (Posted) and DS-16 (non-trade) | Unit / Integration | BR-06 |
+| TS-07 | Fixtures: `po_date` required; DS-01 … DS-25 keep their results except DS-03 (Posted) and DS-16 (non-trade); no non-trade sample except DS-28 is delayed on the demo day | Unit / Integration | BR-06, §3.8 |
 | TS-08 | Web App: labels, accept as is allowed for EX14 and EX15, settings label | Unit (Vitest) | BR-07 |
 | TS-09 | CI smoke: DS-03 → Posted without approval; DS-26 approval → Posted; DS-27 EX14 accepted → Posted; DS-28 EX15 | E2E | BR-01 – BR-05 |
 
@@ -174,8 +179,8 @@ Fixtures:
 ## 7. Open Questions
 | # | Question | Proposal | Asked to | Due | Status |
 |---|---|---|---|---|---|
-| Q1 | Fixture invoices are dated in 2026-12; on the demo day (2027-08-30) every non-trade fixture would be "delayed". How do CI and the demo keep their results? | An optional setting `BUSINESS_DATE` (empty = the real day) used only by the delayed invoice check; CI and the demo `.env` set it to a fixed date (for example 2027-01-15) | Solution Architect (our company) | before the code | open |
-| Q2 | Should an invoice dated in the future (after today) be checked? | No, not asked; it can be added later | Product Owner (Customer) | next meeting | open |
+| Q1 | Fixture invoices are dated in 2026-12; on the demo day (2027-08-30) every non-trade fixture would be "delayed". How do CI and the demo keep their results? | An optional setting `BUSINESS_DATE` used only by the delayed invoice check | Solution Architect (our company) | — | answered: no setting; create or update fixtures instead (§3.8) |
+| Q2 | Should an invoice dated in the future (after today) be checked? | No, not asked; it can be added later | Product Owner (Customer) | — | answered: no ([MTG-20270301-13](../01-requirements/meetings/2027-03-01-non-trade-po-checks-details.md)) |
 
 ## 8. Documentation Checklist
 - [ ] API spec updated (`api/*.yaml`, 0.11.0)
@@ -183,4 +188,5 @@ Fixtures:
 - [ ] Glossary: Late PO, Delayed invoice, EX14, EX15
 - [ ] SAPS-19, SAPS-20, SAPS-22, SAPS-28, SAPS-49 notes
 - [ ] Test strategy: DS-03, DS-16 changed; DS-26 … DS-28
-- [ ] Developer Guide: `BUSINESS_DATE`, how to see EX14 and EX15
+- [ ] Developer Guide: how to see EX14 and EX15; refresh the fixture dates before a later demo
+- [ ] arc42 §11: technical debt for fixture dates that age
