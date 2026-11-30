@@ -32,6 +32,8 @@ Synthetic data only (public repository, DEC-028). One folder per demo scenario o
 }
 ```
 
+- Every PO has a `po_date` (SAPS-54): a non-trade PO dated after its invoice is a late PO (EX14, DS-27). Non-trade
+  samples are dated 2027-08-02 so they are not delayed (EX15) on the demo day; only DS-28 is; a unit test guards this.
 - Trade POs (`0…`) need a `material_number` on every line (it selects the purchasing info record, SAPS-51); a PO may have
   `"status": "CLOSED"` (not open, DS-25). Every goods receipt has a `do_number`; the goods receipts of one PO line with the same
   DO number form one received lot. Validity periods (`valid_from`, optional `valid_to`) of one vendor and material must not

@@ -70,6 +70,7 @@ class FakeErp:
 
 class FakeRepo:
     def __init__(self, invoice: InvoiceForMatching | None) -> None:
+        self.now = NOW
         self.invoice = invoice
         self.locked: list[PoLineKey] = []
         self.saved: MatchUpdate | None = None
@@ -103,7 +104,7 @@ class FakeRepo:
     async def save_match(
         self, invoice: InvoiceForMatching, update: MatchUpdate, *, actor: str, action: str, now: datetime
     ) -> None:
-        assert (actor, action, now) == ("system", "MATCH", NOW)
+        assert (actor, action, now) == ("system", "MATCH", self.now)
         self.saved = update
 
     async def active_user_ids(self, tenant_id: UUID, role: Role) -> list[UUID]:
@@ -183,12 +184,19 @@ async def test_matched_invoice_below_threshold_goes_to_posting_and_notifies_nobo
     assert repo.notifications == []
 
 
-async def test_matched_invoice_above_threshold_notifies_managers() -> None:
-    repo, outcome = await _match(_invoice(total="300.01"))
+async def test_matched_non_trade_invoice_above_threshold_notifies_managers() -> None:  # SAPS-54 BR-01
+    non_trade = replace(LINE, po_number="1100001")
+    repo, outcome = await _match(_invoice(non_trade, total="300.01"))
     assert outcome is not None and outcome.status is InvoiceStatus.PENDING_APPROVAL
     assert repo.notifications == [
         (MANAGERS, NotificationType.APPROVAL_REQUESTED, "Invoice INV-1 from Alpha Supplies needs approval.")
     ]
+
+
+async def test_a_trade_invoice_above_threshold_is_posted_without_approval() -> None:  # SAPS-54 BR-01
+    repo, outcome = await _match(_invoice(total="5000"))
+    assert outcome is not None and outcome.status is InvoiceStatus.POSTING
+    assert repo.saved is not None and repo.saved.requires_approval is False and repo.notifications == []
 
 
 async def test_non_po_invoice_does_not_call_the_erp() -> None:
@@ -356,3 +364,40 @@ async def test_an_accepted_header_exception_follows_the_invoice_number() -> None
     assert outcome is not None and outcome.open_codes == (
         EX.EX2,
     )  # another number: not the same invoice data
+
+
+# SAPS-54: today in the company's time zone, accepted EX15 ---------------------------------------------------
+
+
+async def _match_at(invoice: InvoiceForMatching, now: datetime) -> object:
+    repo = FakeRepo(invoice)
+    repo.now = now
+    return await MatchingService(repo, FakeErp(), lambda: now).match(uuid4())
+
+
+async def test_today_is_the_day_of_the_company(  # BR-03, EC-05
+) -> None:
+    non_trade = replace(LINE, po_number="1100001")
+    dated = replace(_invoice(non_trade).invoice, invoice_date=date(2026, 9, 15))
+    utc = await _match_at(_invoice(non_trade, invoice=dated, time_zone="UTC"), NOW)  # today 2026-12-15
+    ahead = await _match_at(
+        _invoice(non_trade, invoice=dated, time_zone="Pacific/Kiritimati"), NOW
+    )  # 2026-12-16
+    assert utc.open_codes == () and ahead.open_codes == (EX.EX15,)  # type: ignore[attr-defined]
+
+
+async def test_an_accepted_ex15_stays_accepted_on_later_days() -> None:  # BR-05, EC-07
+    non_trade = replace(LINE, po_number="1100001")
+    dated = replace(_invoice(non_trade).invoice, invoice_date=date(2026, 1, 15))
+    line = FingerprintLine(non_trade.id, 1, "1100001", 1, None, non_trade.quantity, non_trade.unit_price)
+    accepted = AcceptedException(
+        EX.EX15,
+        None,
+        fingerprint(None, "V001", "INV-1", [line], code=EX.EX15, invoice_date=date(2026, 1, 15)),
+    )
+    later = datetime(2027, 6, 1, tzinfo=UTC)
+    outcome = await _match_at(_invoice(non_trade, invoice=dated, accepted=(accepted,)), later)
+    assert outcome.status is InvoiceStatus.POSTING  # type: ignore[attr-defined]
+    corrected = replace(dated, invoice_date=date(2026, 1, 16))  # a new date: raised again
+    again = await _match_at(_invoice(non_trade, invoice=corrected, accepted=(accepted,)), later)
+    assert again.open_codes == (EX.EX15,)  # type: ignore[attr-defined]

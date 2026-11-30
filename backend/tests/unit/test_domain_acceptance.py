@@ -65,3 +65,19 @@ def test_an_unknown_line_gives_the_header_form() -> None:
 
 def test_a_line_fingerprint_differs_from_a_header_fingerprint() -> None:
     assert fingerprint(LINE1.id, "V001", "INV-1", [LINE1]) != fingerprint(None, "V001", "INV-1", [LINE1])
+
+
+def test_ex14_and_ex15_also_depend_on_the_invoice_date() -> None:  # SAPS-54 BR-05
+    from datetime import date
+
+    from saps.domain.invoices import ExceptionCode as EX
+
+    def fp(code: EX | None, day: date | None) -> str:
+        return fingerprint(None, "V001", "INV-1", [LINE1], code=code, invoice_date=day)
+
+    for code in (EX.EX14, EX.EX15):
+        assert fp(code, date(2027, 1, 1)) == fp(code, date(2027, 1, 1))
+        assert fp(code, date(2027, 1, 1)) != fp(code, date(2027, 1, 2))
+        assert fp(code, None) != fp(code, date(2027, 1, 1))
+    # other codes ignore the date, so fingerprints stored before SAPS-54 stay valid
+    assert fp(EX.EX6, date(2027, 1, 1)) == fp(EX.EX6, None) == fingerprint(None, "V001", "INV-1", [LINE1])

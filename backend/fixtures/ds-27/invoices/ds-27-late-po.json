@@ -1,0 +1,21 @@
+{
+  "vendor_code": "V002",
+  "vendor_name": "Beta Facility Services Ltd.",
+  "invoice_number": "BFS-27-0827",
+  "invoice_date": "2027-08-02",
+  "currency": "USD",
+  "subtotal_amount": "120.00",
+  "tax_amount": "12.00",
+  "total_amount": "132.00",
+  "lines": [
+    {
+      "line_number": 1,
+      "description": "Pest control service, August",
+      "po_number": "1100027",
+      "po_line_number": 1,
+      "quantity": "1",
+      "unit_price": "120.00",
+      "line_amount": "120.00"
+    }
+  ]
+}

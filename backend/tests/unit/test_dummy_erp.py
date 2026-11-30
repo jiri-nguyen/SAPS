@@ -44,6 +44,7 @@ def _po(number: str = "0100001", lines: int = 1) -> dict[str, object]:
         "po_number": number,
         "vendor_code": "V001",
         "currency": "USD",
+        "po_date": "2026-11-01",
         "lines": [
             {
                 "po_line_number": 1,
@@ -83,9 +84,9 @@ def _pir(
 def test_the_demo_fixtures_are_valid() -> None:  # like SAPS-18 TS-04: broken demo data fails in CI
     adapter = DummyErpAdapter(FIXTURES)
     assert [adapter.purchase_order_count(code) for code in ("vn", "sg", "my")] == [
-        22,
-        22,
-        22,
+        25,
+        25,
+        25,
     ]  # SAPS-42 Q4, SAPS-51 adds DS-21 to DS-25
 
 

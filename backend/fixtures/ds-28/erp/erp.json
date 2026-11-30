@@ -1,0 +1,19 @@
+{
+  "purchase_orders": [
+    {
+      "po_number": "1100028",
+      "vendor_code": "V002",
+      "currency": "USD",
+      "po_date": "2026-01-02",
+      "lines": [
+        {
+          "po_line_number": 1,
+          "description": "Window cleaning, January",
+          "ordered_quantity": "1",
+          "unit_price": "90.00"
+        }
+      ]
+    }
+  ],
+  "goods_receipts": []
+}

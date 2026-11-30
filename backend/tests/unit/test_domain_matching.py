@@ -21,6 +21,7 @@ from saps.domain.matching import (
     decide,
     derive_invoice_type,
     evaluate,
+    months_before,
 )
 
 RULES = MatchingRules(price_tolerance=D("0.50"), approval_threshold=D("300"))
@@ -60,12 +61,13 @@ def run(
     pirs=PIRS,
     orders=ORDERS,
     on: date | None = INVOICE_DATE,
+    today: date | None = None,
 ) -> MatchResult:
     invoice = InvoiceToMatch(vendor, D("100"), lines, on)
     if not isinstance(invoiced, InvoicedQuantities):
         invoiced = InvoicedQuantities(invoiced or {})
     return evaluate(
-        invoice, derive_invoice_type(invoice), rules, orders, list(receipts), invoiced, list(pirs)
+        invoice, derive_invoice_type(invoice), rules, orders, list(receipts), invoiced, list(pirs), today
     )
 
 
@@ -253,8 +255,16 @@ def test_vendor_mismatch_raises_ex10_and_skips_price_and_quantity() -> None:
     ],
 )
 def test_decision(open_exceptions: bool, total: str | None, status: InvoiceStatus, approval: bool) -> None:
-    decision = decide(open_exceptions, D(total) if total else None, RULES)
-    assert decision.status is status and decision.requires_approval is approval
+    for invoice_type in (InvoiceType.NON_TRADE_PO, InvoiceType.NON_PO):  # SAPS-54 BR-01
+        decision = decide(open_exceptions, D(total) if total else None, RULES, invoice_type)
+        assert decision.status is status and decision.requires_approval is approval
+
+
+@pytest.mark.parametrize("total", ["300.01", "5000", None])
+def test_a_trade_po_invoice_is_never_approved(total: str | None) -> None:  # SAPS-54 BR-01, DEC-071
+    decision = decide(False, D(total) if total else None, RULES, InvoiceType.TRADE_PO)
+    assert (decision.status, decision.requires_approval) == (InvoiceStatus.POSTING, False)
+    assert decide(True, D("5000"), RULES, InvoiceType.TRADE_PO).status is InvoiceStatus.EXCEPTION
 
 
 # SAPS-51 TS-01 … TS-05: received lot, PIR price, open PO --------------------------------------------------
@@ -455,3 +465,114 @@ def test_a_po_stays_open_while_one_line_has_quantity_left() -> None:
 def test_ex4_skips_the_later_checks_and_a_vendor_mismatch_comes_after_it() -> None:  # BR-11
     closed = PurchaseOrder("0100001", "V002", "USD", TRADE.lines, is_open=False)
     assert codes(run(line(), orders={"0100001": closed})) == [EX.EX4]  # not EX10
+
+
+# SAPS-54 TS-02, TS-03: late PO and delayed invoice --------------------------------------------------------
+
+
+def _non_trade(po_date: date | None, number: str = "1100001") -> PurchaseOrder:
+    return PurchaseOrder(number, "V001", "USD", NON_TRADE.lines, po_date=po_date)
+
+
+@pytest.mark.parametrize(
+    ("po_date", "expected"),
+    [
+        (date(2026, 11, 30), []),
+        (date(2026, 12, 1), []),
+        (date(2026, 12, 2), [EX.EX14]),
+    ],  # earlier, same day, later
+)
+def test_late_po(po_date: date, expected: list[EX]) -> None:  # BR-02, EC-01
+    item = line(po="1100001")
+    result = run(item, receipts=[], orders={"1100001": _non_trade(po_date)})
+    assert codes(result) == expected
+    if expected:
+        assert result.findings[0].line_id == item.id
+        assert (
+            result.findings[0].message
+            == "Line 1: PO 1100001 is dated 2026-12-02, after the invoice date 2026-12-01."
+        )
+
+
+def test_late_po_is_raised_per_line_of_the_late_po_only() -> None:  # EC-02
+    late, fine = line(1, po="1100001"), line(2, po="1100002")
+    orders = {"1100001": _non_trade(date(2026, 12, 5)), "1100002": _non_trade(date(2026, 11, 1), "1100002")}
+    result = run(late, fine, receipts=[], orders=orders)
+    assert [(f.code, f.line_id) for f in result.findings] == [(EX.EX14, late.id)]
+    assert result.lines[fine.id].match_status is MatchStatus.MATCHED
+
+
+def test_late_po_does_not_skip_the_price_and_quantity_checks() -> None:  # BR-04
+    result = run(
+        line(po="1100001", price="11.00", qty="11"),
+        receipts=[],
+        orders={"1100001": _non_trade(date(2027, 1, 1))},
+    )
+    assert codes(result) == [EX.EX14, EX.EX6, EX.EX7]
+
+
+def test_no_po_date_or_no_invoice_date_means_no_late_po() -> None:  # EC-06
+    result = run(line(po="1100001"), receipts=[], orders={"1100001": _non_trade(None)})
+    assert codes(result) == [] and result.pos_without_date == ("1100001",)
+    undated = run(line(po="1100001"), receipts=[], orders={"1100001": _non_trade(date(2027, 1, 1))}, on=None)
+    assert codes(undated) == []
+
+
+def test_trade_po_lines_get_no_late_po_check() -> None:
+    late_trade = PurchaseOrder("0100001", "V001", "USD", TRADE.lines, po_date=date(2027, 1, 1))
+    assert codes(run(line(), orders={"0100001": late_trade})) == []
+
+
+@pytest.mark.parametrize(
+    ("invoice_date", "today", "delayed"),
+    [
+        (date(2027, 3, 31), date(2027, 6, 30), False),  # DEC-073 example
+        (date(2027, 3, 31), date(2027, 7, 1), True),
+        (date(2027, 2, 28), date(2027, 5, 31), False),  # the limit is 2027-02-28 (EC-04)
+        (date(2027, 2, 27), date(2027, 5, 31), True),
+        (date(2027, 9, 1), date(2027, 6, 30), False),  # dated in the future: not checked (Q2)
+    ],
+)
+def test_delayed_invoice(invoice_date: date, today: date, delayed: bool) -> None:  # BR-03, EC-03
+    result = run(
+        line(po="1100001"), receipts=[], orders={"1100001": _non_trade(None)}, on=invoice_date, today=today
+    )
+    assert codes(result) == ([EX.EX15] if delayed else [])
+    if delayed:
+        assert result.findings[0].line_id is None  # one header-level exception
+        assert result.findings[0].message == (
+            f"The invoice date {invoice_date.isoformat()} is more than 3 months before today "
+            f"({today.isoformat()})."
+        )
+
+
+def test_an_invoice_without_date_is_delayed() -> None:  # BR-03, Q8
+    result = run(
+        line(po="1100001"), receipts=[], orders={"1100001": _non_trade(None)}, on=None, today=date(2027, 3, 1)
+    )
+    assert [(f.code, f.message) for f in result.findings] == [(EX.EX15, "The invoice has no invoice date.")]
+
+
+def test_trade_and_non_po_invoices_are_never_delayed() -> None:
+    old = date(2020, 1, 1)
+    assert codes(run(line(), on=old, today=date(2027, 3, 1), pirs=[])) == [
+        EX.EX12
+    ]  # no PIR for 2020, no EX15
+    assert codes(run(line(po=None), on=old, today=date(2027, 3, 1))) == [EX.EX2]
+    assert (
+        codes(run(line(po="1100001"), receipts=[], orders={"1100001": _non_trade(None)}, on=old)) == []
+    )  # no today
+
+
+@pytest.mark.parametrize(
+    ("day", "expected"),
+    [
+        (date(2027, 5, 31), date(2027, 2, 28)),
+        (date(2028, 5, 31), date(2028, 2, 29)),
+        (date(2027, 1, 31), date(2026, 10, 31)),
+        (date(2027, 3, 15), date(2026, 12, 15)),
+        (date(2027, 12, 31), date(2027, 9, 30)),
+    ],
+)
+def test_months_before(day: date, expected: date) -> None:
+    assert months_before(day, 3) == expected
