@@ -255,6 +255,7 @@ An uploaded vendor invoice and its processing state.
 | price_tolerance_applied | decimal(18,4) | Yes | — | Internal | Tolerance used in the last matching run (snapshot of MatchingSettings) |
 | approval_threshold_applied | decimal(18,2) | Yes | — | Internal | Threshold used to decide on approval (snapshot) |
 | requires_approval | boolean | Yes | — | Internal | True when `total_amount` > `approval_threshold_applied` |
+| approval_reasons | jsonb | Yes | — | Internal | Why the invoice needs the Accounting Manager: a list of `ABOVE_THRESHOLD`, `DELAYED_INVOICE`; set by matching or by the confirmation of a non-PO review ([DEC-075](../01-requirements/decision-log.md#dec-075), [SAPS-50](../03-features/SAPS-50-non-po-review.md)) |
 | assigned_to | uuid | Yes | FK → UserAccount | Internal | Accounting Member who picked the invoice from the exception queue ([DEC-016](../01-requirements/decision-log.md#dec-016)) |
 | uploaded_by | uuid | Yes | FK → UserAccount | Internal | Accounting Member who uploaded the file; null for an invoice received by mail (set when `channel` is `UPLOAD`) |
 | channel | enum | No | — | Internal | How the invoice entered: `UPLOAD` (default) or `MAIL` ([SAPS-45](../03-features/SAPS-45-mailbox-intake.md)) |
@@ -361,6 +362,8 @@ One line of an invoice and its matching result.
 | quantity | decimal(18,3) | Yes | — | Confidential | Invoiced quantity |
 | unit_price | decimal(18,4) | Yes | — | Confidential | Invoiced unit price (USD) |
 | line_amount | decimal(18,2) | Yes | — | Confidential | Line amount (USD) |
+| gl_account | string(20) | Yes | — | Confidential | GL account entered by the reviewer of a non-PO invoice; a value of the company's `GLAccount` list; not a matching field ([DEC-074](../01-requirements/decision-log.md#dec-074)) |
+| cost_center | string(20) | Yes | — | Confidential | Cost center entered by the reviewer of a non-PO invoice; a value of the company's `CostCenter` list; sent with the posting |
 | match_status | enum | No | — | Internal | `NOT_MATCHED`, `MATCHED`, `MISMATCH`, `NOT_APPLICABLE` (non-PO) |
 | do_number | string(50) | Yes | — | Confidential | Delivery order (DO) number as on the invoice; selects the received lot of a trade PO line with several goods receipts ([DEC-065](../01-requirements/decision-log.md#dec-065)); a matching field ([DEC-069](../01-requirements/decision-log.md#dec-069)) |
 | matched_do_number | string(50) | Yes | — | Confidential | DO number of the received lot used in the last matching run (trade PO lines); null for other lines and for lines matched before [SAPS-51](../03-features/SAPS-51-trade-po-lot-matching.md) |
@@ -489,6 +492,8 @@ Field names of SAP / MuleSoft are mapped in the adapters later.
 | GoodsReceipt | ERP Data Port | gr_number | po_number, receipt_date, do_number (delivery order, recorded on the goods receipt in the ERP; only read, [DEC-065](../01-requirements/decision-log.md#dec-065)) |
 | GoodsReceiptLine | ERP Data Port | gr_number, po_line_number | received_quantity |
 | PurchasingInfoRecord | ERP Data Port | vendor_code, material_number, valid_from | unit_price (USD), valid_to (empty = open-ended); validity periods of one vendor and material do not overlap ([DEC-066](../01-requirements/decision-log.md#dec-066)) |
+| GLAccount | ERP Data Port | company_code, code | name (valid values for the accounting assignment of non-PO invoices; dummy ERP data until [SAPS-48](https://linear.app/jiringuyen/issue/SAPS-48)) |
+| CostCenter | ERP Data Port | company_code, code | name |
 
 Derived values used in matching ([DEC-007](../01-requirements/decision-log.md#dec-007)):
 - **Already invoiced quantity** of a PO line = sum of `InvoiceLine.quantity` for that PO line on invoices in status
@@ -516,6 +521,8 @@ stateDiagram-v2
     Matching --> PendingApproval: non-trade PO or non-PO, total above threshold
     Matching --> Posting: trade PO, or total at or below threshold
     Exception --> Matching: matching field updated (DEC-010) or exceptions accepted (DEC-063)
+    Exception --> PendingApproval: non-PO review confirmed, total above threshold or delayed invoice (DEC-075, DEC-076)
+    Exception --> Posting: non-PO review confirmed, no manager review needed (DEC-076)
     Exception --> Rejected: rejected by Accounting Member (DEC-014)
     PendingApproval --> Posting: approved by Accounting Manager
     PendingApproval --> Rejected: rejected by Accounting Manager (DEC-014)
@@ -534,7 +541,7 @@ BR-10); Completed stays. An invoice in Posting waits on a closed day ([DEC-070](
 | OnHold | Received on a closed day of the company's processing calendar; not extracted or matched | End of the closed period, or "Process now" by an Accounting Manager |
 | Matching | Extraction, duplicate check, type derivation and matching in progress; also after exceptions were accepted (extraction is not repeated) | SAPS Worker |
 | Exception | Automatic processing stopped (EX1–EX15); in the shared exception queue | Accounting Member |
-| PendingApproval | Non-trade PO or non-PO invoice with a total above the approval threshold ([DEC-071](../01-requirements/decision-log.md#dec-071)) | Accounting Manager |
+| PendingApproval | Non-trade PO or non-PO invoice with a total above the approval threshold ([DEC-071](../01-requirements/decision-log.md#dec-071)); a non-PO invoice also when it is more than 3 months old ([DEC-075](../01-requirements/decision-log.md#dec-075)) | Accounting Manager |
 | Posting | Passed the workflow (and the approval); waiting to be posted to the ERP | SAPS Worker (`post_invoice`) |
 | Posted | Posted to the ERP; final | — |
 | Rejected | Invoice rejected; final state | — |

@@ -114,7 +114,7 @@ cd ../frontend && npm ci && npm run dev                        # SAPS Web App on
   `extraction_completed` and `matching_completed`.
 - Exception handling ([SAPS-20](https://linear.app/jiringuyen/issue/SAPS-20)): as `member1@vn.example.com`, upload `ds-12-price-outside-tolerance.pdf`
   and `ds-08-non-po.pdf`, open **Exception queue**, **Claim** DS-12, **Correct data** (unit price `20.00`), **Save**: the page
-  shows "Re-matching in progress", then Posted. Claim DS-08 and **Accept as is**: matching runs again (EX2 stays accepted), then Pending approval. As `manager1@vn.example.com`, the
+  shows "Re-matching in progress", then Posted. Claim DS-08, choose a **GL account** and a **Cost center** on the line, **Save**, then **Confirm review**: no re-run; the invoice goes to Pending approval (reason: above threshold). DS-29 goes straight to Posted, DS-30 to Pending approval (reason: delayed invoice). The valid values come from `fixtures/master/erp/accounting.json`. As `manager1@vn.example.com`, the
   Exception queue is read-only; open a claimed invoice and **Release claim**.
 - Approval ([SAPS-22](https://linear.app/jiringuyen/issue/SAPS-22)): as `manager1@vn.example.com`, open **Approval queue** (DS-08 after it was accepted, or
   `ds-03-above-threshold.pdf` uploaded by `member1@vn.example.com`), open the invoice (the accepted EX2 shows who accepted it and when) and

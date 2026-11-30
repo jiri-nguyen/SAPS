@@ -169,9 +169,9 @@ None. Fixtures:
 None. The Product Owner's answers are in [MTG-20270301-14](../01-requirements/meetings/2027-03-01-non-po-review.md).
 
 ## 8. Documentation Checklist
-- [ ] API spec updated (`api/*.yaml`, 0.12.0)
-- [ ] Data model: InvoiceLine, Invoice, lifecycle, §4.2
-- [ ] Glossary: GL account, Cost center, Accounting assignment, Confirm review, Approval reason
-- [ ] SAPS-20, SAPS-22, SAPS-49 notes
-- [ ] Test strategy: DS-08 updated, DS-29, DS-30
-- [ ] Developer Guide: how to review a non-PO invoice
+- [x] API spec updated (`api/*.yaml`, 0.12.0)
+- [x] Data model: InvoiceLine, Invoice, lifecycle, §4.2
+- [x] Glossary: GL account, Cost center, Accounting assignment, Confirm review, Approval reason
+- [x] SAPS-20, SAPS-22, SAPS-49 notes
+- [x] Test strategy: DS-08 updated, DS-29, DS-30
+- [x] Developer Guide: how to review a non-PO invoice
