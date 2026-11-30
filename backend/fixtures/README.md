@@ -32,6 +32,8 @@ Synthetic data only (public repository, DEC-028). One folder per demo scenario o
 }
 ```
 
+- `master/erp/accounting.json` holds the GL accounts and cost centers of the non-PO review (SAPS-50); every company lists
+  `master/erp/*.json` in `companies.json`. Non-PO samples are dated 2027-08-02, except DS-30 (delayed: manager review).
 - Every PO has a `po_date` (SAPS-54): a non-trade PO dated after its invoice is a late PO (EX14, DS-27). Non-trade
   samples are dated 2027-08-02 so they are not delayed (EX15) on the demo day; only DS-28 is; a unit test guards this.
 - Trade POs (`0…`) need a `material_number` on every line (it selects the purchasing info record, SAPS-51); a PO may have

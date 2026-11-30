@@ -36,7 +36,7 @@
       "data": "ds-06/invoices/ds-06-price-within-tolerance.json"
     },
     {
-      "sha256": "1044b9b08d61d9c0d0792d43263ffd8555aa48d32c751d5523d7db3b39e57fe1",
+      "sha256": "7fdfa68a114ce6f4dc4ab00febca0ac1663ea4c307c6d471cd3bea4b6b080dcd",
       "file": "ds-08/invoices/ds-08-non-po.pdf",
       "data": "ds-08/invoices/ds-08-non-po.json"
     },
@@ -134,6 +134,16 @@
       "sha256": "27117a20a71c05dd480ae3a2c99b095d977c952ef132f7ace287772e0ceb0cf2",
       "file": "ds-28/invoices/ds-28-delayed-invoice.pdf",
       "data": "ds-28/invoices/ds-28-delayed-invoice.json"
+    },
+    {
+      "sha256": "0e25e6a56b8646e2f002028a7f95124ab15a163ab90c176b9faa129188e2110e",
+      "file": "ds-29/invoices/ds-29-non-po-below-threshold.pdf",
+      "data": "ds-29/invoices/ds-29-non-po-below-threshold.json"
+    },
+    {
+      "sha256": "77c42ff2a479764c91a6a9315544bb1c56de55914d1a693c2fa00e5b8551d54e",
+      "file": "ds-30/invoices/ds-30-non-po-delayed.pdf",
+      "data": "ds-30/invoices/ds-30-non-po-delayed.json"
     }
   ]
 }

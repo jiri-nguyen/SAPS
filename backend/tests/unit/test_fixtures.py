@@ -50,7 +50,7 @@ def test_committed_schema_is_up_to_date() -> None:
 
 
 def test_every_demo_scenario_has_its_samples() -> None:  # TS-05, BR-07
-    scenarios = {f"ds-{n:02d}" for n in range(1, 29)} - NO_SAMPLE_NEEDED
+    scenarios = {f"ds-{n:02d}" for n in range(1, 31)} - NO_SAMPLE_NEEDED
     with_samples = {Path(entry.data).parts[0] for entry in SAMPLES}
     unregistered = {p.parts[-3] for p in FIXTURES.glob("*/unregistered/*.*") if p.suffix != ".json"}
     assert scenarios == with_samples | unregistered
@@ -85,7 +85,7 @@ def test_pdf_shows_the_values_of_its_json(entry) -> None:
 DEMO_DAY = date(2027, 8, 30)  # DEC-052
 
 
-def test_non_trade_samples_are_neither_late_nor_delayed_on_the_demo_day() -> None:  # SAPS-54 §3.8
+def test_non_trade_and_non_po_samples_keep_their_dates_on_the_demo_day() -> None:  # SAPS-54 §3.8
     """The dates age: when this fails, move the non-trade sample dates closer to the demo (TD-05)."""
     po_dates = {
         po["po_number"]: date.fromisoformat(po["po_date"])
@@ -95,9 +95,15 @@ def test_non_trade_samples_are_neither_late_nor_delayed_on_the_demo_day() -> Non
     for entry in SAMPLES:
         sample = load_sample(FIXTURES / entry.data)
         numbers = {line.po_number for line in sample.lines if line.po_number}
+        scenario = Path(entry.data).parts[0]
+        if (
+            not numbers and sample.invoice_date is not None
+        ):  # non-PO: delayed means a manager review (DEC-075)
+            delayed = sample.invoice_date < months_before(DEMO_DAY, DELAY_MONTHS)
+            assert delayed is (scenario == "ds-30"), f"{entry.data}: non-PO delayed on the demo day"
+            continue
         if not numbers or not all(n.startswith("1") for n in numbers) or sample.invoice_date is None:
             continue  # only non-trade PO samples are checked (DEC-072, DEC-073)
-        scenario = Path(entry.data).parts[0]
         delayed = sample.invoice_date < months_before(DEMO_DAY, DELAY_MONTHS)
         late = any(po_dates[n] > sample.invoice_date for n in numbers if n in po_dates)
         assert delayed is (scenario == "ds-28"), f"{entry.data}: delayed on the demo day"

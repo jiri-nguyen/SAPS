@@ -15,6 +15,8 @@ S = InvoiceStatus
         (S.EXCEPTION, S.MATCHING),
         (S.EXCEPTION, S.REJECTED),
         (S.PENDING_APPROVAL, S.POSTING),
+        (S.EXCEPTION, S.PENDING_APPROVAL),  # a confirmed non-PO review (SAPS-50, DEC-076)
+        (S.EXCEPTION, S.POSTING),
         (S.PENDING_APPROVAL, S.REJECTED),
         (S.PENDING_REVIEW, S.POSTING),  # the upgrade only (BR-10)
         (S.POSTING, S.POSTED),
@@ -31,8 +33,6 @@ def test_lifecycle_allows_the_approved_transitions(current: InvoiceStatus, targe
         (S.UPLOADED, S.POSTING),
         (S.MATCHING, S.REJECTED),
         (S.MATCHING, S.PENDING_REVIEW),  # no final review any more (DEC-063)
-        (S.EXCEPTION, S.POSTING),  # acceptance goes through Matching
-        (S.EXCEPTION, S.PENDING_APPROVAL),
         (S.PENDING_APPROVAL, S.COMPLETED),
         (S.PENDING_REVIEW, S.COMPLETED),
         (S.PENDING_REVIEW, S.REJECTED),

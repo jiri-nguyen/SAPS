@@ -1,0 +1,21 @@
+{
+  "vendor_code": "V003",
+  "vendor_name": "Gamma Consulting LLC",
+  "invoice_number": "GC-0129",
+  "invoice_date": "2027-08-02",
+  "currency": "USD",
+  "subtotal_amount": "200.00",
+  "tax_amount": "20.00",
+  "total_amount": "220.00",
+  "lines": [
+    {
+      "line_number": 1,
+      "description": "Workshop facilitation, half day",
+      "po_number": null,
+      "po_line_number": null,
+      "quantity": "1",
+      "unit_price": "200.00",
+      "line_amount": "200.00"
+    }
+  ]
+}
