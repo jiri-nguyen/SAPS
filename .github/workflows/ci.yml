@@ -191,12 +191,14 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -b upload-jar -H "$origin" -H "If-Match: $etag" -H 'Content-Type: application/json' -X PATCH -d "$fix" "$base/invoices/$ds12")" = 202
           wait_for "$ds12" POSTED ""   # SAPS-20: claim, correct the price, the worker re-matches and posts
           ds03="$(upload backend/fixtures/ds-03/invoices/ds-03-above-threshold.pdf "ci-ds03-$GITHUB_RUN_ID")"
-          wait_for "$ds03" PENDING_APPROVAL ""   # above the approval threshold (SAPS-19)
+          wait_for "$ds03" POSTED ""   # trade PO above the threshold: posted without approval (SAPS-54, DEC-071)
+          ds26="$(upload backend/fixtures/ds-26/invoices/ds-26-non-trade-above-threshold.pdf "ci-ds26-$GITHUB_RUN_ID")"
+          wait_for "$ds26" PENDING_APPROVAL ""   # non-trade PO above the approval threshold
           sign_in manager1@vn.example.com manager-jar
-          test "$(curl -s -o /dev/null -w '%{http_code}' -b upload-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"APPROVED"}' "$base/invoices/$ds03/approval")" = 403   # a member cannot decide
-          test "$(curl -s -o /dev/null -w '%{http_code}' -b manager-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"REJECTED"}' "$base/invoices/$ds03/approval")" = 422
-          curl -fsS -b manager-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"APPROVED"}' "$base/invoices/$ds03/approval" | grep -q '"status":"POSTING"'   # SAPS-22, SAPS-49: an approval ends in posting
-          wait_for "$ds03" POSTED ""
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b upload-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"APPROVED"}' "$base/invoices/$ds26/approval")" = 403   # a member cannot decide
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b manager-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"REJECTED"}' "$base/invoices/$ds26/approval")" = 422
+          curl -fsS -b manager-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"APPROVED"}' "$base/invoices/$ds26/approval" | grep -q '"status":"POSTING"'   # SAPS-22, SAPS-49: an approval ends in posting
+          wait_for "$ds26" POSTED ""
           test "$(curl -s -o /dev/null -w '%{http_code}' -b upload-jar -H "$origin" -X POST "$base/invoices/$ds01/confirmation")" = 404   # the final review is gone (DEC-063)
           curl -fsS -b upload-jar "$base/invoices/$ds01" | python3 -c 'import json, sys
           d = json.load(sys.stdin)
@@ -242,7 +244,7 @@ jobs:
           list() { curl -fsS -b "notify-$1-jar" "$base/notifications$2"; }
           types() { list "$1" "" | field 'sorted({i["type"] for i in d["items"]})'; }
           test "$(types member1)" = "['EXCEPTION_RAISED']"   # the exceptions of the flow above; no final review any more (DEC-063)
-          test "$(types manager1)" = "['APPROVAL_REQUESTED']"   # DS-03 waited for approval
+          test "$(types manager1)" = "['APPROVAL_REQUESTED']"   # DS-26 waited for approval
           unread="$(list member1 '?unreadOnly=true' | field 'd["unreadCount"]')"
           test "$unread" -gt 1
           mine="$(list member1 '' | field 'd["items"][0]["id"]')"
@@ -373,7 +375,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -b calendar-member-jar -H "$origin" -H 'Content-Type: application/json' -X PUT -d '{"rules":[]}' "$base/processing-calendar")" = 403
           upload() { curl -fsS -b calendar-member-jar -H "$origin" -H "Idempotency-Key: $2-$GITHUB_RUN_ID" -F "file=@$1;type=application/pdf" "$base/invoices" | field 'd["id"]'; }
           first="$(upload backend/fixtures/ds-12/invoices/ds-12-price-outside-tolerance.pdf ci-hold-1)"
-          second="$(upload backend/fixtures/ds-03/invoices/ds-03-above-threshold.pdf ci-hold-2)"
+          second="$(upload backend/fixtures/ds-26/invoices/ds-26-non-trade-above-threshold.pdf ci-hold-2)"
           wait_for "$first" ON_HOLD
           wait_for "$second" ON_HOLD
           # "Process now": only a manager; the invoice is processed although the company is closed, the other stays held
@@ -385,7 +387,7 @@ jobs:
           test "$(status_of "$second")" = ON_HOLD
           # the calendar changes: the held invoice is released and processed within the release interval
           put '{"rules":[]}' | grep -q '"closedToday":false'
-          wait_for "$second" PENDING_APPROVAL   # DS-03: above the approval threshold
+          wait_for "$second" PENDING_APPROVAL   # DS-26: non-trade PO above the approval threshold
           docker compose logs worker | grep -q '"message": "invoice_held"'
           docker compose logs worker | grep -q '"message": "invoices_released"'
           # posting waits on a closed day too (SAPS-49 BR-11, DEC-070): approval is worked on, posting is held
@@ -461,6 +463,33 @@ jobs:
           d = json.load(sys.stdin)
           assert d["erpDocumentNumber"].startswith("MOCK-") and d["postedAt"], d'
           test "$(curl -s -o /dev/null -w '%{http_code}' -b accept-jar -H "$origin" -H 'Content-Type: application/json' -d '{"reason":"late"}' "$base/invoices/$ds08/rejection")" = 409   # a Posted invoice cannot be rejected
+      - name: Non-trade PO checks and approval by invoice type (SAPS-54, DS-16, DS-27, DS-28)
+        run: |
+          web=http://localhost:5173
+          base=$web/v1
+          origin="Origin: http://localhost:5173"
+          password="$(grep '^SEED_USER_PASSWORD=' .env | cut -d= -f2)"
+          field() { python3 -c 'import json, sys; d = json.load(sys.stdin); print(eval(sys.argv[1]))' "$1"; }
+          .github/scripts/sign-in.sh $web member1@vn.example.com "$password" nt-jar > /dev/null
+          .github/scripts/sign-in.sh $web manager1@vn.example.com "$password" nt-manager-jar > /dev/null
+          upload() { curl -fsS -b nt-jar -H "$origin" -H "Idempotency-Key: $2-$GITHUB_RUN_ID" -F "file=@$1;type=application/pdf" "$base/invoices" | field 'd["id"]'; }
+          state_of() { curl -fsS -b nt-jar "$base/invoices/$1" | field 'd["status"] + " " + ",".join(sorted({e["code"] for e in d["exceptions"] if e["status"] == "OPEN"}, key=lambda c: int(c[2:])))'; }
+          wait_for() {  # $1 invoice id, $2 expected status, $3 expected open exception codes
+            for i in $(seq 1 40); do [ "$(state_of "$1")" = "$2 $3" ] && return 0; sleep 1; done
+            echo "invoice $1 is '$(state_of "$1")', expected '$2 $3'"; docker compose logs worker; return 1
+          }
+          fixtures=backend/fixtures
+          ds27="$(upload $fixtures/ds-27/invoices/ds-27-late-po.pdf ci-ds27)"
+          wait_for "$ds27" EXCEPTION EX14   # the PO is dated after the invoice (DEC-072)
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b nt-jar -H "$origin" -X POST "$base/invoices/$ds27/claim")" = 200
+          etag="$(curl -fsS -b nt-jar -D - -o /dev/null "$base/invoices/$ds27" | tr -d '\r' | awk -F': ' 'tolower($1)=="etag" {print $2}')"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b nt-jar -H "$origin" -H "If-Match: $etag" -X POST "$base/invoices/$ds27/resolution")" = 202   # EX14 may be accepted as is
+          wait_for "$ds27" POSTED ""
+          ds28="$(upload $fixtures/ds-28/invoices/ds-28-delayed-invoice.pdf ci-ds28)"
+          wait_for "$ds28" EXCEPTION EX15   # dated more than 3 months before today (DEC-073)
+          ds16="$(upload $fixtures/ds-16/invoices/ds-16-rejected-at-approval.pdf ci-ds16)"
+          wait_for "$ds16" PENDING_APPROVAL ""   # non-trade PO above the threshold (DEC-071)
+          curl -fsS -b nt-manager-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"REJECTED","comment":"Not agreed."}' "$base/invoices/$ds16/approval" | grep -q '"status":"REJECTED"'
       - name: Keycloak realm with the demo companies (SAPS-43)
         run: |
           kc=http://localhost:8080
