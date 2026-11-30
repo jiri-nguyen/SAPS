@@ -27,8 +27,8 @@ DATA = InvoiceData(
 )
 
 
-def test_only_ex2_ex6_ex7_ex9_may_be_accepted_as_is() -> None:  # BR-06, DEC-035
-    assert ACCEPTABLE_AS_IS == {EX.EX2, EX.EX6, EX.EX7, EX.EX9}
+def test_only_ex2_ex6_ex7_ex9_ex14_ex15_may_be_accepted_as_is() -> None:  # BR-06, DEC-035, DEC-072, DEC-073
+    assert ACCEPTABLE_AS_IS == {EX.EX2, EX.EX6, EX.EX7, EX.EX9, EX.EX14, EX.EX15}
 
 
 def test_refused_codes_are_unique_and_in_code_order() -> None:

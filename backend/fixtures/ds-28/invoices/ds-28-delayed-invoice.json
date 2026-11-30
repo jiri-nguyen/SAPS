@@ -1,0 +1,21 @@
+{
+  "vendor_code": "V002",
+  "vendor_name": "Beta Facility Services Ltd.",
+  "invoice_number": "BFS-26-0128",
+  "invoice_date": "2026-01-15",
+  "currency": "USD",
+  "subtotal_amount": "90.00",
+  "tax_amount": "9.00",
+  "total_amount": "99.00",
+  "lines": [
+    {
+      "line_number": 1,
+      "description": "Window cleaning, January",
+      "po_number": "1100028",
+      "po_line_number": 1,
+      "quantity": "1",
+      "unit_price": "90.00",
+      "line_amount": "90.00"
+    }
+  ]
+}

@@ -36,7 +36,9 @@ TENANT_TABLES = (
 # `inbound_mail` (SAPS-45) and `processing_calendar_rule` (SAPS-52) are not filled by these scenarios;
 # test_mail_intake and test_processing_calendar check them.
 CATALOG_TABLES = (*TENANT_TABLES, "inbound_mail", "processing_calendar_rule")
-DS03 = FIXTURES / "ds-03/invoices/ds-03-above-threshold.pdf"  # Pending approval
+DS26 = (
+    FIXTURES / "ds-26/invoices/ds-26-non-trade-above-threshold.pdf"
+)  # Pending approval (non-trade, SAPS-54)
 DS12 = FIXTURES / "ds-12/invoices/ds-12-price-outside-tolerance.pdf"  # Exception EX6
 
 
@@ -56,7 +58,7 @@ async def _company(engine: AsyncEngine) -> Company:
     world = await new_world(engine)
     exception_invoice = await uploaded(engine, DS12, world.tenant)
     await process(engine, exception_invoice)
-    waiting = await uploaded(engine, DS03, world.tenant)
+    waiting = await uploaded(engine, DS26, world.tenant)
     await process(engine, waiting)
     now = datetime.now(UTC)
     async with session_factory(engine)() as session, session.begin():

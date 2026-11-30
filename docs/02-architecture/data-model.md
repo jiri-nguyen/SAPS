@@ -386,7 +386,7 @@ An exception raised for an invoice; an invoice can have several, at most one ope
 | id | uuid | No | PK | Internal | Surrogate key |
 | invoice_id | uuid | No | FK → Invoice | Internal | Invoice concerned |
 | invoice_line_id | uuid | Yes | FK → InvoiceLine | Internal | Line concerned; null for header-level exceptions (EX1, EX2, EX5, EX9) |
-| code | enum | No | — | Internal | `EX1` … `EX13` ([DEC-033](../01-requirements/decision-log.md#dec-033), [DEC-068](../01-requirements/decision-log.md#dec-068)) |
+| code | enum | No | — | Internal | `EX1` … `EX15` ([DEC-033](../01-requirements/decision-log.md#dec-033), [DEC-068](../01-requirements/decision-log.md#dec-068), [DEC-072](../01-requirements/decision-log.md#dec-072), [DEC-073](../01-requirements/decision-log.md#dec-073)) |
 | message | string(1000) | No | — | Internal | Human-readable details, e.g. expected vs. invoiced value |
 | status | enum | No | — | Internal | `OPEN`, `RESOLVED` |
 | resolved_by | uuid | Yes | FK → UserAccount | Internal | User who resolved it; null when resolved by re-matching |
@@ -484,7 +484,7 @@ Field names of SAP / MuleSoft are mapped in the adapters later.
 |---|---|---|---|
 | ExtractedInvoice | Extraction Port | file_sha256 | vendor_code, vendor_name, invoice_number, invoice_date, currency, subtotal_amount, tax_amount, total_amount, lines (line_number, description, po_number, po_line_number, quantity, unit_price, line_amount) |
 | Vendor | ERP Data Port | vendor_code | name |
-| PurchaseOrder | ERP Data Port | po_number | vendor_code, currency, is_open (false when the ERP marks the PO closed, [DEC-067](../01-requirements/decision-log.md#dec-067)) |
+| PurchaseOrder | ERP Data Port | po_number | vendor_code, currency, po_date (a non-trade PO dated after its invoice is late, [DEC-072](../01-requirements/decision-log.md#dec-072)), is_open (false when the ERP marks the PO closed, [DEC-067](../01-requirements/decision-log.md#dec-067)) |
 | PurchaseOrderLine | ERP Data Port | po_number, po_line_number | description, ordered_quantity, unit_price, material_number (required for trade POs) |
 | GoodsReceipt | ERP Data Port | gr_number | po_number, receipt_date, do_number (delivery order, recorded on the goods receipt in the ERP; only read, [DEC-065](../01-requirements/decision-log.md#dec-065)) |
 | GoodsReceiptLine | ERP Data Port | gr_number, po_line_number | received_quantity |
@@ -512,9 +512,9 @@ stateDiagram-v2
     OnHold --> Uploaded: open day, or Process now by an Accounting Manager
     Uploaded --> Exception: EX1 extraction failed or unknown file
     Uploaded --> Matching: data extracted
-    Matching --> Exception: EX2–EX13
-    Matching --> PendingApproval: matched, total above threshold
-    Matching --> Posting: matched, total at or below threshold
+    Matching --> Exception: EX2–EX15
+    Matching --> PendingApproval: non-trade PO or non-PO, total above threshold
+    Matching --> Posting: trade PO, or total at or below threshold
     Exception --> Matching: matching field updated (DEC-010) or exceptions accepted (DEC-063)
     Exception --> Rejected: rejected by Accounting Member (DEC-014)
     PendingApproval --> Posting: approved by Accounting Manager
@@ -533,8 +533,8 @@ BR-10); Completed stays. An invoice in Posting waits on a closed day ([DEC-070](
 | Uploaded | File received; processing message sent | SAPS Worker |
 | OnHold | Received on a closed day of the company's processing calendar; not extracted or matched | End of the closed period, or "Process now" by an Accounting Manager |
 | Matching | Extraction, duplicate check, type derivation and matching in progress; also after exceptions were accepted (extraction is not repeated) | SAPS Worker |
-| Exception | Automatic processing stopped (EX1–EX13); in the shared exception queue | Accounting Member |
-| PendingApproval | Total amount above the approval threshold | Accounting Manager |
+| Exception | Automatic processing stopped (EX1–EX15); in the shared exception queue | Accounting Member |
+| PendingApproval | Non-trade PO or non-PO invoice with a total above the approval threshold ([DEC-071](../01-requirements/decision-log.md#dec-071)) | Accounting Manager |
 | Posting | Passed the workflow (and the approval); waiting to be posted to the ERP | SAPS Worker (`post_invoice`) |
 | Posted | Posted to the ERP; final | — |
 | Rejected | Invoice rejected; final state | — |

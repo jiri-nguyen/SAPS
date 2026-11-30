@@ -392,6 +392,7 @@ Strategy, levels and gates: [Test Strategy](../05-testing/test-strategy.md).
 | Lint and format | `cd backend && uv run ruff format && uv run ruff check --fix && uv run mypy src` / `cd frontend && npm run lint` |
 | Regenerate API client | `cd frontend && npm run gen:api` |
 | Regenerate the dummy sample set after editing a fixture JSON | `cd backend && make fixtures` (commit JSON, files, manifest and schema) |
+| Try the non-trade PO checks ([SAPS-54](../03-features/SAPS-54-non-trade-po-checks.md)) | Upload `backend/fixtures/ds-27/…` (EX14 late PO) and `ds-28/…` (EX15 delayed invoice) as `member1@vn.example.com`; `ds-26/…` waits for the Accounting Manager, `ds-03/…` (trade) is posted without approval. The non-trade samples are dated for the demo of 2027-08-30; refresh them before a later demo (arc42 §11 TD-05) |
 | Try matching per received lot ([SAPS-51](../03-features/SAPS-51-trade-po-lot-matching.md)) | Upload `backend/fixtures/ds-21/…` to `ds-25/…` as `member1@vn.example.com`. Trade POs need `material_number` on their lines, goods receipts need `do_number`, prices come from `purchasing_info_records` (all in `<scenario>/erp/erp.json`, format in `backend/fixtures/README.md`) |
 
 ## 11. Onboarding Checklist

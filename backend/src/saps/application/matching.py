@@ -23,6 +23,7 @@ from saps.domain.matching import (
     derive_invoice_type,
     evaluate,
 )
+from saps.domain.processing_calendar import local_today
 from saps.ports.erp import ErpDataPort
 from saps.ports.matching import InvoiceForMatching, MatchingRepository, MatchUpdate, NewException
 
@@ -43,6 +44,7 @@ class MatchOutcome:
     opened: tuple[ExceptionCode, ...]
     resolved: tuple[ExceptionCode, ...]
     duplicate_of: tuple[UUID, ...] = ()
+    pos_without_date: tuple[str, ...] = ()  # SAPS-54 EC-06: logged by the worker
 
 
 class MatchingService:
@@ -74,7 +76,10 @@ class MatchingService:
                 )
             await self._repo.lock_po_lines(invoice.tenant_id, derivation.po_line_keys)
             invoiced = await self._repo.already_invoiced(invoice.tenant_id, derivation.po_numbers, invoice.id)
-        result = evaluate(invoice.invoice, derivation, rules, purchase_orders, receipts, invoiced, pirs)
+        today = local_today(self._clock(), invoice.time_zone)  # the company's day (SAPS-54 BR-03, EC-05)
+        result = evaluate(
+            invoice.invoice, derivation, rules, purchase_orders, receipts, invoiced, pirs, today
+        )
 
         findings = result.findings + ((duplicate_finding(duplicates),) if duplicates else ())
         findings = _without_accepted(invoice, findings)  # SAPS-49 BR-05
@@ -83,7 +88,7 @@ class MatchingService:
             {e.code for e in invoice.open_exceptions if e.id not in resolved} | {f.code for f in opened},
             key=_code_order,
         )
-        decision = decide(bool(open_codes), invoice.invoice.total_amount, rules)
+        decision = decide(bool(open_codes), invoice.invoice.total_amount, rules, result.invoice_type)
         ensure_transition(invoice.status, decision.status)
 
         resolved_codes = sorted(
@@ -120,6 +125,7 @@ class MatchingService:
             tuple(opened_codes),
             tuple(resolved_codes),
             tuple(c.id for c in duplicates),
+            result.pos_without_date,
         )
 
     async def _find_duplicates(self, invoice: InvoiceForMatching) -> list[DuplicateCandidate]:
@@ -163,7 +169,14 @@ def _without_accepted(invoice: InvoiceForMatching, findings: tuple[Finding, ...]
         if (
             f.code,
             f.line_id,
-            fingerprint(f.line_id, invoice.invoice.vendor_code, invoice.invoice_number, lines),
+            fingerprint(
+                f.line_id,
+                invoice.invoice.vendor_code,
+                invoice.invoice_number,
+                lines,
+                code=f.code,
+                invoice_date=invoice.invoice.invoice_date,
+            ),
         )
         not in accepted
     )

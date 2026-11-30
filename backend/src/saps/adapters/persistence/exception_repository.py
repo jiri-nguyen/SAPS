@@ -149,7 +149,12 @@ class SqlExceptionRepository(SqlNotifications):
             exception.resolved_at = now
             exception.updated_by = actor
             exception.accepted_fingerprint = fingerprint(
-                exception.invoice_line_id, row.vendor_code, row.invoice_number, lines
+                exception.invoice_line_id,
+                row.vendor_code,
+                row.invoice_number,
+                lines,
+                code=exception.code,
+                invoice_date=row.invoice_date,
             )
         await self._update_invoice(invoice.id, actor, status=InvoiceStatus.MATCHING)
         details = {"codes": sorted({c.value for c in invoice.open_codes})}

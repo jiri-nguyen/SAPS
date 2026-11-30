@@ -10,6 +10,9 @@ related: [UC-03, UC-05, SCP-IN-04, SCP-IN-14, DEC-010, DEC-013, DEC-014, DEC-016
 
 # SAPS-20 — Exception handling
 
+> **Note ([SAPS-54](SAPS-54-non-trade-po-checks.md), 2027-03-01):** EX14 (late PO) and EX15 (delayed invoice) may be accepted as
+> is ([DEC-072](../01-requirements/decision-log.md#dec-072), [DEC-073](../01-requirements/decision-log.md#dec-073)).
+
 > **Note ([SAPS-49](SAPS-49-straight-through-posting.md), 2027-03-01):** "Accept as is" (`resolveInvoiceExceptions`) now
 > answers `202`, sets the status `MATCHING` and runs the workflow again, without extraction; the accepted exceptions keep a
 > fingerprint of their values and are not raised again while the values are unchanged (BR-05). The result is Exception

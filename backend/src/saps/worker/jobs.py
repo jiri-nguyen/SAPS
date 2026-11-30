@@ -69,6 +69,11 @@ def _utc_now() -> datetime:
 
 
 def _log_matching(outcome: MatchOutcome, started: float) -> None:
+    if outcome.pos_without_date:  # SAPS-54 EC-06: no late PO check without a PO date
+        log.warning(
+            "po_date_missing",
+            extra={"invoice_id": str(outcome.invoice_id), "po_count": len(outcome.pos_without_date)},
+        )
     for other in outcome.duplicate_of:
         log.info(
             "duplicate_found", extra={"invoice_id": str(outcome.invoice_id), "other_invoice_id": str(other)}

@@ -20,6 +20,7 @@ from saps.adapters.persistence.models import (
     InvoiceException,
     InvoiceLine,
     Notification,
+    Tenant,
     UserAccount,
 )
 from saps.application.matching import MatchingService, MatchOutcome
@@ -184,7 +185,7 @@ async def test_matched_invoice_is_saved_and_goes_to_posting(engine: AsyncEngine)
 
 
 async def test_invoice_above_threshold_notifies_managers(engine: AsyncEngine) -> None:  # TS-09
-    erp = MemoryErp()
+    erp = MemoryErp(trade=False)  # only non-trade PO and non-PO invoices are approved (SAPS-54 BR-01)
     invoice_id = await _invoice(engine, erp.po_number, total="300.01")
     outcome = await _match(engine, erp, invoice_id)
     assert outcome is not None and outcome.status is InvoiceStatus.PENDING_APPROVAL
@@ -396,3 +397,24 @@ async def test_the_worker_matches_the_demo_lot_scenarios(
     finally:
         await dispose_engines()
         get_settings.cache_clear()
+
+
+async def test_today_of_the_delayed_invoice_check_is_the_company_day(
+    engine: AsyncEngine,
+) -> None:  # SAPS-54 EC-05
+    erp = MemoryErp(trade=False)
+    invoice_id = await _invoice(engine, erp.po_number, "1")
+    async with session_factory(engine)() as session, session.begin():
+        invoice = await session.get_one(Invoice, invoice_id)
+        invoice.invoice_date = date(2026, 9, 15)
+        tenant = await session.get_one(Tenant, invoice.tenant_id)
+        zone, tenant.time_zone = tenant.time_zone, "Pacific/Kiritimati"  # UTC+14
+    late_evening_utc = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)  # already 2026-12-16 in the company
+    try:
+        async with session_factory(engine)() as session, session.begin():
+            service = MatchingService(SqlMatchingRepository(session), erp, lambda: late_evening_utc)
+            outcome = await service.match(invoice_id)
+    finally:
+        async with session_factory(engine)() as session, session.begin():
+            (await session.get_one(Tenant, tenant.id)).time_zone = zone
+    assert outcome is not None and outcome.open_codes == (EX.EX15,)  # 2026-09-15 < 2026-12-16 minus 3 months

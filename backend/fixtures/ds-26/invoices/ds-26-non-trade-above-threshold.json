@@ -1,0 +1,21 @@
+{
+  "vendor_code": "V002",
+  "vendor_name": "Beta Facility Services Ltd.",
+  "invoice_number": "BFS-27-0826",
+  "invoice_date": "2027-08-02",
+  "currency": "USD",
+  "subtotal_amount": "400.00",
+  "tax_amount": "40.00",
+  "total_amount": "440.00",
+  "lines": [
+    {
+      "line_number": 1,
+      "description": "IT equipment maintenance, quarterly",
+      "po_number": "1100026",
+      "po_line_number": 1,
+      "quantity": "1",
+      "unit_price": "400.00",
+      "line_amount": "400.00"
+    }
+  ]
+}

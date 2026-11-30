@@ -10,6 +10,9 @@ related: [UC-07, SCP-IN-13, DEC-006, DEC-009, DEC-015, DEC-045, DEC-046, MTG-202
 
 # SAPS-28 — Matching settings
 
+> **Note ([SAPS-54](SAPS-54-non-trade-po-checks.md), 2027-03-01):** the approval threshold applies to non-trade PO and non-PO
+> invoices only ([DEC-071](../01-requirements/decision-log.md#dec-071)); the screen says so.
+
 ## 1. Summary
 The price tolerance (default 0.5 USD) and the approval threshold (default 300 USD) are settings of the tenant, not fixed
 values (DEC-015). An Accounting Manager opens the Matching settings screen, sees the current values and who changed them

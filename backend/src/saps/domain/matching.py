@@ -46,6 +46,8 @@ class PurchaseOrder:
     lines: Mapping[int, PurchaseOrderLine]
     is_open: bool = True
     """False when the ERP marks the PO closed (DEC-067)."""
+    po_date: date | None = None
+    """The date of the PO; a non-trade PO dated after the invoice is late (DEC-072)."""
 
 
 @dataclass(frozen=True)
@@ -167,6 +169,8 @@ class MatchResult:
     invoice_type: InvoiceType | None
     lines: Mapping[UUID, LineResult]
     findings: tuple[Finding, ...]
+    pos_without_date: tuple[str, ...] = ()
+    """Non-trade POs the ERP sent without a date: no late PO check for them (SAPS-54 EC-06)."""
 
 
 @dataclass(frozen=True)
@@ -251,18 +255,29 @@ def evaluate(
     receipts: Sequence[GoodsReceiptLine],
     already_invoiced: InvoicedQuantities,
     pirs: Sequence[PurchasingInfoRecord] = (),
+    today: date | None = None,
 ) -> MatchResult:
-    """Line checks in the order of SAPS-51 BR-11: open PO and vendor, price, received lot, quantity."""
+    """Line checks in the order of SAPS-51 BR-11: open PO and vendor, late PO, price, received lot, quantity;
+    then the delayed invoice check of non-trade PO invoices against `today` (SAPS-54)."""
     states = {line.id: _LineState() for line in invoice.lines}
     for finding in derivation.findings:
         if finding.line_id is not None:
             states[finding.line_id].findings.append(finding)
 
     trade = derivation.invoice_type is InvoiceType.TRADE_PO
+    without_date: set[str] = set()
     groups: dict[PoLineKey, list[LineToMatch]] = defaultdict(list)
     for line in derivation.po_lines:
         po_line = _check_po_line(
-            invoice, line, purchase_orders, rules, already_invoiced, pirs, trade, states[line.id]
+            invoice,
+            line,
+            purchase_orders,
+            rules,
+            already_invoiced,
+            pirs,
+            trade,
+            states[line.id],
+            without_date,
         )
         if po_line is not None:
             groups[(line.po_number or "", line.po_line_number or 0)].append(line)
@@ -302,9 +317,40 @@ def evaluate(
         )
 
     findings = [f for f in derivation.findings if f.line_id is None]
+    if derivation.invoice_type is InvoiceType.NON_TRADE_PO and today is not None:
+        delayed = _delayed_invoice(invoice.invoice_date, today)
+        if delayed is not None:
+            findings.append(delayed)
     for line in invoice.lines:
         findings.extend(states[line.id].findings)
-    return MatchResult(derivation.invoice_type, results, tuple(findings))
+    return MatchResult(derivation.invoice_type, results, tuple(findings), tuple(sorted(without_date)))
+
+
+DELAY_MONTHS = 3  # DEC-073: fixed, not a setting
+
+
+def months_before(day: date, months: int) -> date:
+    """The same day `months` calendar months earlier, or the month's last day (2027-05-31 → 2027-02-28)."""
+    index = day.year * 12 + (day.month - 1) - months
+    year, month = divmod(index, 12)
+    month += 1
+    next_month = date(year + (month == 12), month % 12 + 1, 1)
+    last_day = (next_month - date.resolution).day
+    return date(year, month, min(day.day, last_day))
+
+
+def _delayed_invoice(invoice_date: date | None, today: date) -> Finding | None:
+    """SAPS-54 BR-03 (DEC-073): one header-level EX15."""
+    if invoice_date is None:
+        return Finding(_EX.EX15, None, "The invoice has no invoice date.")
+    if invoice_date < months_before(today, DELAY_MONTHS):
+        return Finding(
+            _EX.EX15,
+            None,
+            f"The invoice date {invoice_date.isoformat()} is more than {DELAY_MONTHS} months before today "
+            f"({today.isoformat()}).",
+        )
+    return None
 
 
 def _is_open(order: PurchaseOrder, invoiced: InvoicedQuantities) -> bool:
@@ -326,6 +372,7 @@ def _check_po_line(
     pirs: Sequence[PurchasingInfoRecord],
     trade: bool,
     state: _LineState,
+    without_date: set[str],
 ) -> PurchaseOrderLine | None:
     """BR-05, BR-06, BR-15, SAPS-51 BR-01, BR-08, BR-09. Returns the PO line when the quantity checks run."""
     order = purchase_orders.get(line.po_number or "")
@@ -349,6 +396,19 @@ def _check_po_line(
             )
         )
         return None
+
+    if not trade:  # SAPS-54 BR-02 (DEC-072): late PO, the same day is fine
+        if order.po_date is None:
+            without_date.add(order.po_number)
+        elif invoice.invoice_date is not None and order.po_date > invoice.invoice_date:
+            state.findings.append(
+                Finding(
+                    _EX.EX14,
+                    line.id,
+                    f"Line {line.line_number}: PO {order.po_number} is dated {order.po_date.isoformat()}, "
+                    f"after the invoice date {invoice.invoice_date.isoformat()}.",
+                )
+            )
 
     state.po_unit_price = po_line.unit_price
     if trade:
@@ -527,9 +587,16 @@ def _flag_quantity(
         )
 
 
-def decide(has_open_exceptions: bool, total_amount: Decimal | None, rules: MatchingRules) -> Decision:
-    """BR-12. A missing total amount is treated as above the threshold (the Accounting Manager decides)."""
-    requires_approval = total_amount is None or total_amount > rules.approval_threshold
+def decide(
+    has_open_exceptions: bool,
+    total_amount: Decimal | None,
+    rules: MatchingRules,
+    invoice_type: InvoiceType | None = None,
+) -> Decision:
+    """BR-12, SAPS-54 BR-01 (DEC-071): trade PO invoices are never approved; others above the threshold
+    are. A missing total amount is treated as above the threshold (the Accounting Manager decides)."""
+    above = total_amount is None or total_amount > rules.approval_threshold
+    requires_approval = invoice_type is not InvoiceType.TRADE_PO and above
     if has_open_exceptions:
         return Decision(InvoiceStatus.EXCEPTION, requires_approval)
     status = InvoiceStatus.PENDING_APPROVAL if requires_approval else InvoiceStatus.POSTING  # SAPS-49 BR-01

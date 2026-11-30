@@ -10,6 +10,9 @@ related: [UC-04, UC-05, SCP-IN-06, SCP-IN-14, DEC-009, DEC-013, DEC-014, DEC-015
 
 # SAPS-22 — Invoice approval
 
+> **Note ([SAPS-54](SAPS-54-non-trade-po-checks.md), 2027-03-01):** only non-trade PO and non-PO invoices above the threshold
+> wait for approval; trade PO invoices are posted without it ([DEC-071](../01-requirements/decision-log.md#dec-071)).
+
 > **Note ([SAPS-49](SAPS-49-straight-through-posting.md), 2027-03-01):** an approval now sends the invoice to **Posting**
 > (posted to the ERP), not to the final review; nobody is notified of the approval
 > ([DEC-063](../01-requirements/decision-log.md#dec-063)). The rest of this spec is unchanged.

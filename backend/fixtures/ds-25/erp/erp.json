@@ -5,6 +5,7 @@
       "vendor_code": "V001",
       "currency": "USD",
       "status": "CLOSED",
+      "po_date": "2026-11-01",
       "lines": [
         {
           "po_line_number": 1,

@@ -4,6 +4,7 @@
       "po_number": "0100017",
       "vendor_code": "V001",
       "currency": "USD",
+      "po_date": "2026-11-01",
       "lines": [
         {
           "po_line_number": 1,

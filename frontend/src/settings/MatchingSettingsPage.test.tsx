@@ -10,7 +10,8 @@ const problem = (status: number, errors: { field?: string; message?: string }[],
   new ApiError(status, { type: "about:blank", title: "x", status, detail, errors });
 
 const tolerance = () => screen.getByRole("textbox", { name: /Price tolerance/ });
-const threshold = () => screen.getByRole("textbox", { name: /Approval threshold/ });
+const threshold = () =>
+  screen.getByRole("textbox", { name: "Approval threshold for non-trade PO and non-PO invoices (USD)" }); // DEC-071
 const save = () => screen.getByRole("button", { name: "Save settings" });
 
 async function replace(field: HTMLElement, value: string) {

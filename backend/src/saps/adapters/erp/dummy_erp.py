@@ -39,6 +39,7 @@ class _PurchaseOrder(_Model):
     vendor_code: str = Field(min_length=1, max_length=20)
     currency: str = Field(pattern=r"^USD$")
     status: Literal["OPEN", "CLOSED"] = "OPEN"
+    po_date: date  # SAPS-54: the late PO check of non-trade PO invoices (DEC-072)
     lines: list[_PoLine] = Field(min_length=1)
 
 
@@ -112,6 +113,7 @@ class ErpCatalogue:
                         for n, line in lines.items()
                     },
                     order.status == "OPEN",
+                    order.po_date,
                 )
             for receipt in data.goods_receipts:
                 if receipt.gr_number in gr_numbers:

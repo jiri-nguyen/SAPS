@@ -69,6 +69,7 @@ Probability and impact are the Solution Architect's assessment; reviewed at each
 | [TD-02](#td-02) | No tenant isolation in the PoC | H | L | resolved |
 | [TD-03](#td-03) | No account lockout or sign-in rate limiting | M | S | resolved |
 | [TD-04](#td-04) | No EX1 after the last retry of `process_invoice` | M | S | resolved |
+| [TD-05](#td-05) | Dates of the demo fixtures age | M | S | open |
 
 ### TD-01
 **Worker holds a database transaction for the whole job**
@@ -121,3 +122,16 @@ Probability and impact are the Solution Architect's assessment; reviewed at each
 | Effort | S |
 | Backlog | [SAPS-38](https://linear.app/jiringuyen/issue/SAPS-38) |
 | Status | resolved — [SAPS-38](../../03-features/SAPS-38-ex1-after-last-retry.md): the callback `process_invoice_failed` raises EX1 after the last retry; the sweeper stops after `SWEEPER_MAX_RESENDS` re-sends |
+
+### TD-05
+**Dates of the demo fixtures age**
+
+| Field | Value |
+|---|---|
+| Description | The delayed invoice check (EX15) compares the invoice date with the real today. The non-trade demo samples are dated 2027-08-02 so that they are not delayed on the demo day; from 2027-11-02 they would be. |
+| Cause | Fixtures instead of a date setting ([SAPS-54](../../03-features/SAPS-54-non-trade-po-checks.md) Q1). |
+| Impact | After 2027-11-02 the CI smoke test and a later demo fail on EX15 for samples that should pass. |
+| Remediation | Before a demo after that date, move the dates of the non-trade samples (and their PO dates) closer to it and regenerate the sample set; the unit test `test_non_trade_samples_are_neither_late_nor_delayed_on_the_demo_day` names the samples. |
+| Effort | S |
+| Backlog | — |
+| Status | open |

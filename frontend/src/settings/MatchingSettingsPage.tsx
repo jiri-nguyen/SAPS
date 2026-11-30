@@ -142,7 +142,7 @@ export function MatchingSettingsPage({ api }: { api: SettingsApi }) {
           </p>
         )}
         <label>
-          Approval threshold (USD)
+          Approval threshold for non-trade PO and non-PO invoices (USD)
           <input
             inputMode="decimal"
             value={values.approvalThresholdUsd}

@@ -6,6 +6,7 @@ describe("format", () => {
   it("names the codes that cannot be accepted as is, once and in order", () => {
     expect(refusedCodes(["EX10", "EX2", "EX3", "EX3", "EX9", "EX6", "EX7"])).toEqual(["EX3", "EX10"]);
     expect(refusedCodes(["EX13", "EX11", "EX12"])).toEqual(["EX11", "EX12", "EX13"]); // DEC-068
+    expect(refusedCodes(["EX14", "EX15", "EX6"])).toEqual([]); // DEC-072, DEC-073
     expect(refusedCodes(["EX2", "EX6"])).toEqual([]);
   });
 
@@ -32,6 +33,12 @@ describe("format", () => {
     expect(exceptionText("EX2", "Non-PO invoice: manual review is required.")).toBe(
       "Non-PO invoice: manual review is required.",
     );
+    expect(exceptionText("EX14", "Line 1: PO 1100027 is dated 2027-08-10.")).toBe(
+      "Late PO: Line 1: PO 1100027 is dated 2027-08-10.",
+    ); // DEC-072
+    expect(exceptionText("EX15", "The invoice has no invoice date.")).toBe(
+      "Delayed invoice: The invoice has no invoice date.",
+    ); // DEC-073
     expect(exceptionText("EX6", "Line 1: unit price 20.6 USD differs.")).toBe(
       "Unit price outside tolerance: Line 1: unit price 20.6 USD differs.",
     );
