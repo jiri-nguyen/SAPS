@@ -65,23 +65,22 @@ related: [SAPS-50, SCP-IN-16, DEC-006, DEC-010, DEC-035, DEC-048, DEC-063, DEC-0
     the duplicate check when it is saved (DEC-010, DEC-024), so skipping the re-run at the confirmation loses nothing.
 
 ## 6. Decisions
-Proposed by the Solution Architect; not applied until the Solution Architect confirms them
-([CLAUDE.md §10 A](../../../CLAUDE.md)).
+Proposed by the Solution Architect and confirmed by the Product Owner (Q1 – Q9); logged in the decision log.
 
-| # | Decision (proposed) | Decided by | Logged as |
+| # | Decision | Decided by | Logged as |
 |---|---|---|---|
-| D1 | `[CR]` SCP-IN-16 changes from "automated checks for non-PO invoices" to "human review of non-PO invoices": after extraction an Accounting Member reviews and corrects the extracted fields, then confirms. No automated checks. | Product Owner (Customer) | proposed DEC-074 |
-| D2 | A non-PO invoice needs the Accounting Manager's review (the approval) when its total is above the approval threshold **or** its invoice date is more than 3 months before today (the rule of DEC-073, measured when the member confirms). Refines DEC-071 for non-PO invoices. | Product Owner (Customer) | proposed DEC-075 |
-| D3 | When the member confirms the review of a non-PO invoice, the workflow does **not** run again: the invoice goes at once to Pending approval (D2) or to Posting. After the manager approves it is posted. Refines DEC-063 for non-PO invoices; PO invoices keep the re-run. | Product Owner (Customer) | proposed DEC-076 |
+| D1 | `[CR]` SCP-IN-16 changes from "automated checks for non-PO invoices" to "human review of non-PO invoices": after extraction an Accounting Member reviews and corrects the extracted fields, enters GL account and cost center per line, then confirms ("Confirm review"). No automated checks. | Product Owner (Customer) | [DEC-074](../decision-log.md#dec-074) |
+| D2 | A non-PO invoice needs the Accounting Manager's review (the approval) when its total is above the approval threshold **or** its invoice date is more than 3 months before today (the rule of DEC-073, measured when the member confirms). Refines DEC-071 for non-PO invoices. | Product Owner (Customer) | [DEC-075](../decision-log.md#dec-075) |
+| D3 | When the member confirms the review of a non-PO invoice, the workflow does **not** run again: the invoice goes at once to Pending approval (D2) or to Posting. After the manager approves it is posted. Refines DEC-063 for non-PO invoices; PO invoices keep the re-run. | Product Owner (Customer) | [DEC-076](../decision-log.md#dec-076) |
 
 ## 7. Requirements Captured
 | # | Information / requirement | Type | Proposed target | Status |
 |---|---|---|---|---|
-| R1 | Non-PO invoices: extraction, then human review of the extracted fields | Functional | DEC-074 `[CR]`; SCP-IN-16; SAPS-50 | proposed |
+| R1 | Non-PO invoices: extraction, then human review of the extracted fields | Functional | DEC-074 `[CR]`; SCP-IN-16; SAPS-50 | logged |
 | R2 | The reviewer corrects wrongly extracted fields | Functional | existing: correction during exception handling (SAPS-20) | confirmed |
 | R3 | After the review the invoice is posted to the ERP | Functional | existing: DEC-063, DEC-064 | confirmed |
-| R4 | Non-PO invoice dated more than 3 months before today → review by the Accounting Manager | Functional | DEC-075; SAPS-50 | proposed |
-| R5 | No re-run after the member's review of a non-PO invoice: on to the manager or to posting at once | Functional | DEC-076; SAPS-50 | proposed |
+| R4 | Non-PO invoice dated more than 3 months before today → review by the Accounting Manager | Functional | DEC-075; SAPS-50 | logged |
+| R5 | No re-run after the member's review of a non-PO invoice: on to the manager or to posting at once | Functional | DEC-076; SAPS-50 | logged |
 
 ### 7.1 Conflicts with existing items
 | Existing item | Conflict | Proposed resolution |
@@ -99,22 +98,22 @@ None.
 ## 8. Action Items
 | # | Action | Owner | Due | Status |
 |---|---|---|---|---|
-| A1 | Confirm or correct D1 – D3 and answer Q1 – Q9 | Product Owner (Customer) | next meeting | open |
-| A2 | Apply the decision to the decision log and scope once confirmed | Solution Architect (our company) | after A1 | open |
+| A1 | Confirm or correct D1 – D3 and answer Q1 – Q9 | Product Owner (Customer) | 2027-03-01 | done |
+| A2 | Apply the decisions to the decision log and scope once confirmed | Solution Architect (our company) | 2027-03-01 | done |
 | A3 | Feature spec for SAPS-50 | Solution Architect (our company) | after A1 | open |
 
 ## 9. Open Questions
 | # | Question | Proposal (Solution Architect) | Owner | Due | Status |
 |---|---|---|---|---|---|
-| Q1 | A non-PO invoice has no PO to take the accounting from. Must the reviewer enter an accounting assignment for posting (for example GL account and cost center per line)? | Yes: GL account and cost center per line, required before the review can be confirmed, chosen from a list of the company's valid values (dummy ERP data until SAPS-48) | Product Owner (Customer) | next meeting | open |
-| Q2 | Which fields must the reviewer check? | All extracted header and line fields, plus the assignment of Q1; no field-by-field checklist: confirming the review confirms the whole invoice | Product Owner (Customer) | next meeting | open |
-| Q3 | Approval above the threshold still applies to non-PO invoices after the review (DEC-071)? | Yes; together with the delayed invoice date (D2) | Product Owner (Customer) | next meeting | open |
-| Q4 | The review step is EX2 in the exception queue today, closed with "Accept as is". Keep it there, with the button "Confirm review" for non-PO invoices? | Yes: same queue, claim and correction; the button reads "Confirm review" when EX2 is open | Product Owner (Customer) | next meeting | open |
-| Q5 | Do the duplicate check (EX9) and an unreadable file (EX1) still apply to non-PO invoices? | Yes, unchanged | Product Owner (Customer) | next meeting | open |
-| Q6 | Any other automated check for non-PO invoices? | No; the delayed invoice date only routes the invoice to the manager (D2) | Product Owner (Customer) | next meeting | open |
-| Q7 | A non-PO invoice without an invoice date: can the member confirm the review? | No: the invoice date is required to confirm (it decides D2 and the posting date) | Product Owner (Customer) | next meeting | open |
-| Q8 | Should the Accounting Manager see why the invoice waits (above the threshold, delayed invoice, or both)? | Yes: the approval screen names the reasons | Product Owner (Customer) | next meeting | open |
-| Q9 | After the member confirms, nothing is checked again (D3). If the member changes the vendor or the invoice number, the duplicate check runs when the correction is saved, before the confirmation (DEC-010). Is that enough? | Yes | Product Owner (Customer) | next meeting | open |
+| Q1 | A non-PO invoice has no PO to take the accounting from. Must the reviewer enter an accounting assignment for posting (for example GL account and cost center per line)? | Yes: GL account and cost center per line, required before the review can be confirmed, chosen from a list of the company's valid values (dummy ERP data until SAPS-48) | Product Owner (Customer) | — | answered: yes |
+| Q2 | Which fields must the reviewer check? | All extracted header and line fields, plus the assignment of Q1; no field-by-field checklist: confirming the review confirms the whole invoice | Product Owner (Customer) | — | answered: yes |
+| Q3 | Approval above the threshold still applies to non-PO invoices after the review (DEC-071)? | Yes; together with the delayed invoice date (D2) | Product Owner (Customer) | — | answered: yes |
+| Q4 | The review step is EX2 in the exception queue today, closed with "Accept as is". Keep it there, with the button "Confirm review" for non-PO invoices? | Yes: same queue, claim and correction; the button reads "Confirm review" when EX2 is open | Product Owner (Customer) | — | answered: yes |
+| Q5 | Do the duplicate check (EX9) and an unreadable file (EX1) still apply to non-PO invoices? | Yes, unchanged | Product Owner (Customer) | — | answered: yes |
+| Q6 | Any other automated check for non-PO invoices? | No; the delayed invoice date only routes the invoice to the manager (D2) | Product Owner (Customer) | — | answered: yes |
+| Q7 | A non-PO invoice without an invoice date: can the member confirm the review? | No: the invoice date is required to confirm (it decides D2 and the posting date) | Product Owner (Customer) | — | answered: yes |
+| Q8 | Should the Accounting Manager see why the invoice waits (above the threshold, delayed invoice, or both)? | Yes: the approval screen names the reasons | Product Owner (Customer) | — | answered: yes |
+| Q9 | After the member confirms, nothing is checked again (D3). If the member changes the vendor or the invoice number, the duplicate check runs when the correction is saved, before the confirmation (DEC-010). Is that enough? | Yes | Product Owner (Customer) | — | answered: yes |
 
 ## 10. Next Meeting
 - On demand.
