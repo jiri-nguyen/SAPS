@@ -34,7 +34,7 @@ class MatchStatus(StrEnum):
 
 
 class ExceptionCode(StrEnum):
-    """Exception codes EX1 … EX13 (DEC-033, DEC-068)."""
+    """Exception codes EX1 … EX15 (DEC-033, DEC-068, DEC-072, DEC-073)."""
 
     EX1 = "EX1"
     EX2 = "EX2"
@@ -49,6 +49,8 @@ class ExceptionCode(StrEnum):
     EX11 = "EX11"
     EX12 = "EX12"
     EX13 = "EX13"
+    EX14 = "EX14"  # late PO (DEC-072)
+    EX15 = "EX15"  # delayed invoice (DEC-073)
 
 
 class ExceptionStatus(StrEnum):

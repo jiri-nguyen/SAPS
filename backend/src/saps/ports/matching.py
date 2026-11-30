@@ -42,6 +42,8 @@ class InvoiceForMatching:
     company_code: str = ""
     """Selects the company's ERP data (SAPS-42 BR-03)."""
     accepted: tuple[AcceptedException, ...] = ()
+    time_zone: str = "UTC"
+    """The company's time zone: today of the delayed invoice check (SAPS-54 BR-03)."""
 
 
 @dataclass(frozen=True)

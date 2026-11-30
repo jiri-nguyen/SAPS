@@ -54,7 +54,12 @@ class SqlMatchingRepository(SqlNotifications):
         ).scalar_one_or_none()
         if invoice is None:
             return None
-        company_code = await self._session.scalar(select(Tenant.code).where(Tenant.id == invoice.tenant_id))
+        company = (
+            await self._session.execute(
+                select(Tenant.code, Tenant.time_zone).where(Tenant.id == invoice.tenant_id)
+            )
+        ).one_or_none()
+        company_code, time_zone = company if company is not None else (None, None)
         return InvoiceForMatching(
             id=invoice.id,
             tenant_id=invoice.tenant_id,
@@ -87,6 +92,7 @@ class SqlMatchingRepository(SqlNotifications):
                 if e.status is ExceptionStatus.OPEN
             ),
             company_code=company_code or "",
+            time_zone=time_zone or "UTC",
             accepted=tuple(
                 AcceptedException(e.code, e.invoice_line_id, e.accepted_fingerprint)
                 for e in invoice.exceptions

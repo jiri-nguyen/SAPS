@@ -11,7 +11,16 @@ from saps.domain.invoices import ExceptionCode
 from saps.domain.users import AccessDeniedError, CurrentUser, Role
 
 # BR-06 (DEC-035): exceptions a member may accept as is; the others need corrected data or a rejection.
-ACCEPTABLE_AS_IS = frozenset({ExceptionCode.EX2, ExceptionCode.EX6, ExceptionCode.EX7, ExceptionCode.EX9})
+ACCEPTABLE_AS_IS = frozenset(
+    {
+        ExceptionCode.EX2,
+        ExceptionCode.EX6,
+        ExceptionCode.EX7,
+        ExceptionCode.EX9,
+        ExceptionCode.EX14,  # DEC-072
+        ExceptionCode.EX15,  # DEC-073
+    }
+)
 
 # BR-05 (DEC-024): a change to one of these sends the invoice to re-matching.
 # DEC-069 adds the invoice date and the DO number.
