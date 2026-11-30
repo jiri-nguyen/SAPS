@@ -229,6 +229,70 @@ describe("InvoiceDetailPage", () => {
     expect(getVersioned.mock.calls.length).toBe(calls); // polling stops once it is Posted
   });
 
+  it("reviews a non-PO invoice: GL account and cost center per line, then Confirm review (SAPS-50)", async () => {
+    const [line] = invoiceFixture().lines;
+    const [ex] = invoiceFixture().exceptions;
+    if (!line || !ex) throw new Error("fixture");
+    const nonPo = claimedBy(MEMBER, {
+      invoiceType: "NON_PO",
+      lines: [{ ...line, poNumber: null, poLineNumber: null, matchStatus: "NOT_APPLICABLE" }],
+      exceptions: [{ ...ex, code: "EX2", message: "Non-PO invoice: manual review is required." }],
+    });
+    const update = vi.fn().mockResolvedValue({ ...versioned(nonPo, 'W/"2"'), rematch: false });
+    const resolve = vi
+      .fn()
+      .mockResolvedValue(
+        versioned(invoiceFixture({ status: "PENDING_APPROVAL", approvalReasons: ["ABOVE_THRESHOLD"] })),
+      );
+    renderPage(
+      fakeExceptionApi({ getVersioned: vi.fn().mockResolvedValue(versioned(nonPo)), update, resolve }),
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Correct data" }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "GL account, row 1" }), "640000");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Cost center, row 1" }), "CC-1000");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(update).toHaveBeenCalledWith(
+      "inv-12",
+      { lines: [expect.objectContaining({ glAccount: "640000", costCenter: "CC-1000" })] },
+      'W/"1"',
+    );
+    await user.click(await screen.findByRole("button", { name: "Confirm review" }));
+    expect(await screen.findByText("Review confirmed. Next step: Pending approval.")).toBeInTheDocument();
+  });
+
+  it("shows no assignment for PO invoices and names the approval reasons (SAPS-50)", async () => {
+    const waiting = invoiceFixture({
+      status: "PENDING_APPROVAL",
+      approvalReasons: ["ABOVE_THRESHOLD", "DELAYED_INVOICE"],
+    });
+    renderPage(fakeExceptionApi({ getVersioned: vi.fn().mockResolvedValue(versioned(waiting)) }), MANAGER);
+    expect(
+      await screen.findByText(/Reason: Total above the approval threshold; Invoice more than 3 months old\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "GL account" })).not.toBeInTheDocument();
+  });
+
+  it("lists what the review still misses (422 with field errors)", async () => {
+    const [ex] = invoiceFixture().exceptions;
+    if (!ex) throw new Error("fixture");
+    const nonPo = claimedBy(MEMBER, { invoiceType: "NON_PO", exceptions: [{ ...ex, code: "EX2" }] });
+    const resolve = vi.fn().mockRejectedValue(
+      new ApiError(422, {
+        type: "about:blank",
+        title: "Unprocessable",
+        status: 422,
+        detail: "The review is not complete.",
+        errors: [{ field: "lines[0].glAccount", message: "Line 1: choose a GL account." }],
+      } as never),
+    );
+    renderPage(fakeExceptionApi({ getVersioned: vi.fn().mockResolvedValue(versioned(nonPo)), resolve }));
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Confirm review" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The review is not complete. Line 1: choose a GL account.",
+    );
+  });
+
   it("shows an image file as an image", async () => {
     const image = invoiceFixture({
       file: { name: "scan.png", contentType: "image/png", sizeBytes: 1, sha256: "b".repeat(64) },

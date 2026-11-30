@@ -125,6 +125,8 @@ DEMO_OUTCOMES = {
     "ds-26/invoices/ds-26-non-trade-above-threshold.pdf": ("PENDING_APPROVAL", ()),  # SAPS-54
     "ds-27/invoices/ds-27-late-po.pdf": ("EXCEPTION", ("EX14",)),
     "ds-28/invoices/ds-28-delayed-invoice.pdf": ("EXCEPTION", ("EX15",)),
+    "ds-29/invoices/ds-29-non-po-below-threshold.pdf": ("EXCEPTION", ("EX2",)),  # SAPS-50: the review
+    "ds-30/invoices/ds-30-non-po-delayed.pdf": ("EXCEPTION", ("EX2",)),
 }
 
 

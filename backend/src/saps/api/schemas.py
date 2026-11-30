@@ -11,6 +11,7 @@ from pydantic.alias_generators import to_camel
 from saps.application.processing_calendar import CalendarStatus
 from saps.domain.invoices import (
     ApprovalDecision,
+    ApprovalReason,
     ExceptionCode,
     ExceptionStatus,
     InvoiceStatus,
@@ -20,6 +21,7 @@ from saps.domain.invoices import (
 )
 from saps.domain.mail_intake import IntakeChannel
 from saps.domain.matching import MatchingRules
+from saps.domain.non_po_review import AccountingValues as DomainAccountingValues
 from saps.domain.processing_calendar import CalendarRule as DomainRule
 from saps.domain.processing_calendar import RuleKind
 from saps.domain.users import CurrentUser, Role
@@ -85,6 +87,8 @@ class InvoiceLine(_ReadModel):
     line_amount: Decimal | None
     do_number: str | None
     matched_do_number: str | None
+    gl_account: str | None
+    cost_center: str | None
     match_status: MatchStatus
     pir_unit_price: Decimal | None
     po_unit_price: Decimal | None
@@ -143,6 +147,7 @@ class Invoice(_ReadModel):
     rejected_reason: str | None
     erp_document_number: str | None
     posted_at: datetime | None
+    approval_reasons: list[ApprovalReason] | None
     lines: list[InvoiceLine]
     exceptions: list[InvoiceException]
     approval: Approval | None
@@ -219,6 +224,8 @@ class InvoiceLineUpdate(CamelModel):
     unit_price: UnitPrice | None = None
     line_amount: Money | None = None
     do_number: str | None = Field(default=None, max_length=50)
+    gl_account: str | None = Field(default=None, max_length=20)
+    cost_center: str | None = Field(default=None, max_length=20)
 
 
 class InvoiceUpdate(CamelModel):
@@ -368,4 +375,23 @@ class NotificationPage(CamelModel):
             items=[Notification.model_validate(item) for item in page.items],
             next_page_token=page.next_page_token,
             unread_count=page.unread_count,
+        )
+
+
+class AccountingValue(CamelModel):
+    code: str
+    name: str
+
+
+class AccountingValues(CamelModel):
+    """getAccountingValues (SAPS-50)."""
+
+    gl_accounts: list[AccountingValue]
+    cost_centers: list[AccountingValue]
+
+    @classmethod
+    def of(cls, values: DomainAccountingValues) -> AccountingValues:
+        return cls(
+            gl_accounts=[AccountingValue(code=v.code, name=v.name) for v in values.gl_accounts],
+            cost_centers=[AccountingValue(code=v.code, name=v.name) for v in values.cost_centers],
         )

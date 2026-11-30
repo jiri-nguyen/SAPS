@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from saps.adapters.demo.companies import load_demo_companies
 from saps.domain.matching import GoodsReceiptLine, PurchaseOrder, PurchaseOrderLine, PurchasingInfoRecord
+from saps.domain.non_po_review import AccountingValue, AccountingValues
 
 PO_NUMBER_PATTERN = r"^[01]\d{6}$"
 
@@ -65,12 +66,19 @@ class _Pir(_Model):
     valid_to: date | None = None
 
 
+class _AccountingValue(_Model):
+    code: str = Field(min_length=1, max_length=20)
+    name: str = Field(min_length=1, max_length=100)
+
+
 class ErpFixtureFile(_Model):
     """Schema of one `erp/*.json` fixture file (decimals as strings, no floats)."""
 
     purchase_orders: list[_PurchaseOrder] = []
     goods_receipts: list[_GoodsReceipt] = []
     purchasing_info_records: list[_Pir] = []
+    gl_accounts: list[_AccountingValue] = []  # SAPS-50: the accounting assignment of non-PO invoices
+    cost_centers: list[_AccountingValue] = []
 
 
 class ErpFixtureError(ValueError):
@@ -87,6 +95,8 @@ class ErpCatalogue:
         self._orders: dict[str, PurchaseOrder] = {}
         self._receipts: list[GoodsReceiptLine] = []
         self._pirs: list[PurchasingInfoRecord] = []
+        gl_accounts: dict[str, AccountingValue] = {}
+        cost_centers: dict[str, AccountingValue] = {}
         gr_numbers: set[str] = set()
         for path, data in files:
             for order in data.purchase_orders:
@@ -133,6 +143,18 @@ class ErpCatalogue:
                 PurchasingInfoRecord(p.vendor_code, p.material_number, p.unit_price, p.valid_from, p.valid_to)
                 for p in data.purchasing_info_records
             )
+            for target, values, kind in (
+                (gl_accounts, data.gl_accounts, "GL account"),
+                (cost_centers, data.cost_centers, "cost center"),
+            ):
+                for value in values:
+                    if value.code in target:
+                        raise ErpFixtureError(f"{path}: {kind} {value.code} is defined twice")
+                    target[value.code] = AccountingValue(value.code, value.name)
+        self._accounting = AccountingValues(
+            tuple(sorted(gl_accounts.values(), key=lambda v: v.code)),
+            tuple(sorted(cost_centers.values(), key=lambda v: v.code)),
+        )
         _check_pir_periods(self._pirs)
         for line in self._receipts:
             known = self._orders.get(line.po_number)
@@ -156,6 +178,10 @@ class ErpCatalogue:
     def goods_receipt_lines(self, po_numbers: Sequence[str]) -> list[GoodsReceiptLine]:
         wanted = set(po_numbers)
         return [line for line in self._receipts if line.po_number in wanted]
+
+    @property
+    def accounting_values(self) -> AccountingValues:
+        return self._accounting
 
     def purchasing_info_records(self, keys: Sequence[tuple[str, str]]) -> list[PurchasingInfoRecord]:
         wanted = set(keys)
@@ -214,6 +240,9 @@ class DummyErpAdapter:
         self, company_code: str, keys: Sequence[tuple[str, str]]
     ) -> list[PurchasingInfoRecord]:
         return self._catalogue(company_code).purchasing_info_records(keys)
+
+    async def get_accounting_values(self, company_code: str) -> AccountingValues:
+        return self._catalogue(company_code).accounting_values
 
     def _catalogue(self, company_code: str) -> ErpCatalogue:
         catalogue = self._catalogues.get(company_code)

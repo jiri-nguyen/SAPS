@@ -36,6 +36,11 @@ related: [MTG-20261114, MTG-20261121, MTG-20261128, DEC-012, DEC-015, DEC-033, D
 | ERP document number | Number of the document the ERP created when an invoice was posted; `MOCK-…` while the mock adapter runs ([DEC-064](../../01-requirements/decision-log.md#dec-064)). | Số chứng từ ERP | — |
 | Posted | Final invoice state after the ERP accepted the posting; the invoice shows the ERP document number and the posting time ([SAPS-49](../../03-features/SAPS-49-straight-through-posting.md)). | Đã hạch toán | — |
 | Posting | Invoice state between a passed workflow (and approval) and the answer of the ERP; the posting waits on closed days of the processing calendar ([DEC-063](../../01-requirements/decision-log.md#dec-063), [DEC-070](../../01-requirements/decision-log.md#dec-070)). | Đang hạch toán | — |
+| GL account | General ledger account the reviewer enters per line of a non-PO invoice; a value from the company's list in the ERP ([DEC-074](../../01-requirements/decision-log.md#dec-074)). | Tài khoản kế toán | G/L account |
+| Cost center | Organizational unit a line of a non-PO invoice is charged to; entered with the GL account. | Trung tâm chi phí | — |
+| Accounting assignment | The GL account and cost center of an invoice line; required to confirm the review of a non-PO invoice; sent with the posting. | Phân bổ hạch toán | — |
+| Confirm review | Action of the Accounting Member that closes EX2 of a non-PO invoice; the workflow does not run again ([DEC-076](../../01-requirements/decision-log.md#dec-076)). | Xác nhận rà soát | — |
+| Approval reason | Why an invoice waits for the Accounting Manager: `ABOVE_THRESHOLD` or `DELAYED_INVOICE` ([DEC-075](../../01-requirements/decision-log.md#dec-075)). | Lý do phê duyệt | — |
 | Exception queue | Shared list of invoices in status Exception; any available Accounting Member picks one up. | Hàng đợi ngoại lệ | Inbox, task list |
 | Extracted invoice | Invoice data returned by the Extraction Port for an uploaded file ([data model](../data-model.md#42-external-entities-read-through-ports-not-stored)). | Dữ liệu hóa đơn đã trích xuất | OCR result |
 | Delayed invoice | A non-trade PO invoice dated more than 3 calendar months before today in the company's time zone, or without an invoice date; raises EX15 ([DEC-073](../../01-requirements/decision-log.md#dec-073)). | Hóa đơn trễ hạn | — |

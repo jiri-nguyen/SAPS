@@ -436,7 +436,7 @@ jobs:
           wait_for "$ds24" EXCEPTION EX12
           ds25="$(upload $fixtures/ds-25/invoices/ds-25-po-not-open.pdf ci-ds25)"
           wait_for "$ds25" EXCEPTION EX4
-      - name: Accepting exceptions runs the workflow again, approval ends in posting (SAPS-49, DS-08)
+      - name: Non-PO review, approval by reason, posting (SAPS-49, SAPS-50, DS-08, DS-29, DS-30)
         run: |
           web=http://localhost:5173
           base=$web/v1
@@ -450,19 +450,51 @@ jobs:
             for i in $(seq 1 40); do [ "$(state_of "$1")" = "$2 $3" ] && return 0; sleep 1; done
             echo "invoice $1 is '$(state_of "$1")', expected '$2 $3'"; docker compose logs worker; return 1
           }
-          ds08="$(curl -fsS -b accept-jar -H "$origin" -H "Idempotency-Key: ci-ds08-$GITHUB_RUN_ID" -F "file=@backend/fixtures/ds-08/invoices/ds-08-non-po.pdf;type=application/pdf" "$base/invoices" | field 'd["id"]')"
-          wait_for "$ds08" EXCEPTION EX2   # a non-PO invoice goes to the manual review
-          test "$(curl -s -o /dev/null -w '%{http_code}' -b accept-jar -H "$origin" -X POST "$base/invoices/$ds08/claim")" = 200
-          etag="$(curl -fsS -b accept-jar -D - -o /dev/null "$base/invoices/$ds08" | tr -d '\r' | awk -F': ' 'tolower($1)=="etag" {print $2}')"
-          test "$(curl -s -o /dev/null -w '%{http_code}' -b accept-jar -H "$origin" -H "If-Match: $etag" -X POST "$base/invoices/$ds08/resolution")" = 202   # the workflow runs again
-          wait_for "$ds08" PENDING_APPROVAL ""   # EX2 stays accepted (BR-05); 450 USD is above the threshold
+          upload() { curl -fsS -b accept-jar -H "$origin" -H "Idempotency-Key: $2-$GITHUB_RUN_ID" -F "file=@$1;type=application/pdf" "$base/invoices" | field 'd["id"]'; }
+          etag_of() { curl -fsS -b accept-jar -D - -o /dev/null "$base/invoices/$1" | tr -d '\r' | awk -F': ' 'tolower($1)=="etag" {print $2}'; }
+          claim() { test "$(curl -s -o /dev/null -w '%{http_code}' -b accept-jar -H "$origin" -X POST "$base/invoices/$1/claim")" = 200; }
+          assign() {  # $1 invoice id: GL account and cost center on the first line (SAPS-50, DEC-074); prints the HTTP status
+            body="$(curl -fsS -b accept-jar "$base/invoices/$1" | python3 -c 'import json, sys
+          line = json.load(sys.stdin)["lines"][0]
+          keep = ("lineNumber", "description", "poNumber", "poLineNumber", "quantity", "unitPrice", "lineAmount")
+          print(json.dumps({"lines": [{**{k: line[k] for k in keep}, "glAccount": "640000", "costCenter": "CC-1000"}]}))')"
+            curl -s -o /dev/null -w '%{http_code}' -b accept-jar -H "$origin" -H "If-Match: $(etag_of "$1")" -H 'Content-Type: application/json' -X PATCH -d "$body" "$base/invoices/$1"
+          }
+          confirm() { curl -s -w '\n%{http_code}' -b accept-jar -H "$origin" -H "If-Match: $(etag_of "$1")" -X POST "$base/invoices/$1/resolution"; }
+          curl -fsS -b accept-jar "$base/accounting-values" | field '[v["code"] for v in d["glAccounts"]]' | grep -q 640000
+          fixtures=backend/fixtures
+          # DS-08: non-PO above the threshold. The review is refused while incomplete, then goes to the manager at once (no re-run).
+          ds08="$(upload $fixtures/ds-08/invoices/ds-08-non-po.pdf ci-ds08)"
+          wait_for "$ds08" EXCEPTION EX2
+          claim "$ds08"
+          test "$(confirm "$ds08" | tail -1)" = 422   # no GL account and cost center yet
+          test "$(assign "$ds08")" = 200   # not a matching field: no re-match
+          confirmed="$(confirm "$ds08")"
+          test "$(echo "$confirmed" | tail -1)" = 200
+          echo "$confirmed" | head -1 | field '(d["status"], d["approvalReasons"])' | grep -q "('PENDING_APPROVAL', \['ABOVE_THRESHOLD'\])"
           test "$(curl -s -o /dev/null -w '%{http_code}' -b accept-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"APPROVED"}' "$base/invoices/$ds08/approval")" = 403
           curl -fsS -b accept-manager-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"APPROVED"}' "$base/invoices/$ds08/approval" | grep -q '"status":"POSTING"'
           wait_for "$ds08" POSTED ""
           curl -fsS -b accept-jar "$base/invoices/$ds08" | python3 -c 'import json, sys
           d = json.load(sys.stdin)
-          assert d["erpDocumentNumber"].startswith("MOCK-") and d["postedAt"], d'
+          assert d["erpDocumentNumber"].startswith("MOCK-") and d["postedAt"], d
+          assert (d["lines"][0]["glAccount"], d["lines"][0]["costCenter"]) == ("640000", "CC-1000"), d["lines"]'
           test "$(curl -s -o /dev/null -w '%{http_code}' -b accept-jar -H "$origin" -H 'Content-Type: application/json' -d '{"reason":"late"}' "$base/invoices/$ds08/rejection")" = 409   # a Posted invoice cannot be rejected
+          # DS-29: non-PO below the threshold, posted right after the review
+          ds29="$(upload $fixtures/ds-29/invoices/ds-29-non-po-below-threshold.pdf ci-ds29)"
+          wait_for "$ds29" EXCEPTION EX2
+          claim "$ds29"; test "$(assign "$ds29")" = 200
+          test "$(confirm "$ds29" | tail -1)" = 200
+          wait_for "$ds29" POSTED ""
+          # DS-30: non-PO more than 3 months old: the manager reviews it (DEC-075)
+          ds30="$(upload $fixtures/ds-30/invoices/ds-30-non-po-delayed.pdf ci-ds30)"
+          wait_for "$ds30" EXCEPTION EX2
+          claim "$ds30"; test "$(assign "$ds30")" = 200
+          confirm "$ds30" | head -1 | field '(d["status"], d["approvalReasons"])' | grep -q "('PENDING_APPROVAL', \['DELAYED_INVOICE'\])"
+          # no GL account on a PO invoice (SAPS-50 EC-03)
+          ds13="$(upload $fixtures/ds-13/invoices/ds-13-quantity-above-expected.pdf ci-ds13)"
+          wait_for "$ds13" EXCEPTION EX7
+          claim "$ds13"; test "$(assign "$ds13")" = 422
       - name: Non-trade PO checks and approval by invoice type (SAPS-54, DS-16, DS-27, DS-28)
         run: |
           web=http://localhost:5173

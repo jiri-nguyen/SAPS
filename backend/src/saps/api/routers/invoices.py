@@ -40,6 +40,7 @@ from saps.application.exception_handling import (
     ForbiddenError,
     HandlingError,
     PreconditionFailedError,
+    ReviewIncompleteError,
     UnprocessableError,
 )
 from saps.application.invoices import (
@@ -168,9 +169,12 @@ def _invoice_response(response: Response, view: InvoiceView) -> Invoice:
     return Invoice.from_view(view)
 
 
-def _problem(exc: Exception) -> HTTPException:
+def _problem(exc: Exception) -> HTTPException | FieldProblem:
     if isinstance(exc, InvoiceNotFoundError):
         return HTTPException(status.HTTP_404_NOT_FOUND, "Invoice not found.")
+    if isinstance(exc, ReviewIncompleteError):  # SAPS-50: every missing or invalid item as a field error
+        errors = [{"field": field, "message": message} for field, message in exc.fields.items()]
+        return FieldProblem(status.HTTP_422_UNPROCESSABLE_CONTENT, exc.detail, errors)
     assert isinstance(exc, HandlingError)
     return HTTPException(_HANDLING_STATUS[type(exc)], exc.detail)
 
@@ -293,6 +297,8 @@ async def update_invoice(
                 ln.unit_price,
                 ln.line_amount,
                 ln.do_number,
+                ln.gl_account,
+                ln.cost_center,
             )
             for ln in body.lines
         ]
@@ -321,7 +327,9 @@ async def resolve_invoice_exceptions(
     except (InvoiceNotFoundError, HandlingError) as exc:
         raise _problem(exc) from exc
     log.info("exceptions_resolved", extra={"invoice_id": str(invoice_id), "status": view.status.value})
-    response.status_code = status.HTTP_202_ACCEPTED  # the workflow runs again (SAPS-49 BR-04)
+    if view.status is InvoiceStatus.MATCHING:
+        response.status_code = status.HTTP_202_ACCEPTED  # the workflow runs again (SAPS-49 BR-04)
+    # a confirmed non-PO review goes on at once: 200 with Pending approval or Posting (SAPS-50 BR-04)
     return _invoice_response(response, view)
 
 

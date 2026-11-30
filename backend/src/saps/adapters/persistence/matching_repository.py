@@ -20,7 +20,7 @@ from saps.adapters.persistence.models import (
 )
 from saps.adapters.persistence.notification_repository import SqlNotifications
 from saps.domain.duplicates import COMPARED_STATUSES, DuplicateCandidate
-from saps.domain.invoices import ExceptionStatus, InvoiceStatus
+from saps.domain.invoices import ApprovalReason, ExceptionStatus, InvoiceStatus
 from saps.domain.matching import (
     InvoicedQuantities,
     InvoiceToMatch,
@@ -210,6 +210,8 @@ class SqlMatchingRepository(SqlNotifications):
             "status": update_.status,
             "invoice_type": update_.invoice_type,
             "requires_approval": update_.requires_approval,
+            # SAPS-50 BR-06: why the invoice waits for the manager; only the threshold applies to PO invoices
+            "approval_reasons": [ApprovalReason.ABOVE_THRESHOLD.value] if update_.requires_approval else None,
             "price_tolerance_applied": update_.rules.price_tolerance,
             "approval_threshold_applied": update_.rules.approval_threshold,
             "updated_by": actor,

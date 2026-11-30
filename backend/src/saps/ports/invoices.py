@@ -48,6 +48,8 @@ class InvoiceLineView:
     do_number: str | None = None
     matched_do_number: str | None = None
     pir_unit_price: Decimal | None = None
+    gl_account: str | None = None
+    cost_center: str | None = None
 
 
 @dataclass(frozen=True)
@@ -109,6 +111,7 @@ class InvoiceView:
     updated_at: datetime
     erp_document_number: str | None = None
     posted_at: datetime | None = None
+    approval_reasons: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)

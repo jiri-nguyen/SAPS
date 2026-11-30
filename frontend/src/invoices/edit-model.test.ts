@@ -57,6 +57,8 @@ describe("edit model", () => {
           poNumber: "0100012",
           poLineNumber: 1,
           doNumber: null,
+          glAccount: null,
+          costCenter: null,
           quantity: "4",
           unitPrice: "20.00",
           lineAmount: "82.40",
@@ -70,6 +72,8 @@ describe("edit model", () => {
       poNumber: null,
       poLineNumber: null,
       doNumber: null,
+      glAccount: null,
+      costCenter: null,
     });
   });
 

@@ -234,7 +234,6 @@ async def test_nothing_can_be_done_while_matching(api: Api) -> None:  # EC-03
 @pytest.mark.parametrize(
     ("sample", "code", "status", "requires_approval"),
     [
-        (DS08, "EX2", "PENDING_APPROVAL", True),  # 450.00 is above the threshold of 300
         (DS12, "EX6", "POSTING", False),
         (DS13, "EX7", "POSTING", False),
     ],
@@ -380,11 +379,13 @@ async def test_exception_again_after_rematch_notifies_only_the_claimant(api: Api
 
 
 async def test_resolve_notifies_the_next_step(api: Api) -> None:
-    approval = await api.sample(DS08)
+    invoice_id = approval = await api.sample(DS08)
     await api.claim("alice", approval)
-    await api.resolve("alice", approval)
-    assert "Manager" not in await _notifications(api, approval)  # the re-run decides, not the acceptance
-    await api.rematch(approval)
+    line = (await api.get(invoice_id))["lines"][0]
+    keep = ("lineNumber", "description", "poNumber", "poLineNumber", "quantity", "unitPrice", "lineAmount")
+    assigned = {**{k: line[k] for k in keep}, "glAccount": "640000", "costCenter": "CC-1000"}  # SAPS-50
+    assert (await api.update("alice", invoice_id, {"lines": [assigned]})).status_code == 200
+    await api.resolve("alice", approval)  # a non-PO review goes on at once (SAPS-50, DEC-076)
     assert (await _notifications(api, approval))["Manager"] == [NotificationType.APPROVAL_REQUESTED]
     posting = await api.sample(DS12)
     await api.claim("alice", posting)

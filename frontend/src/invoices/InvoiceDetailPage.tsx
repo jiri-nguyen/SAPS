@@ -1,11 +1,25 @@
 import { type FormEvent, useEffect, useState } from "react";
 
-import type { ExceptionApi, InvoiceEvent, InvoiceUpdate, Versioned } from "../api/exceptions";
+import type {
+  AccountingValues,
+  ExceptionApi,
+  InvoiceEvent,
+  InvoiceUpdate,
+  Versioned,
+} from "../api/exceptions";
 import type { UserAccount } from "../api/session";
 import { canHandleExceptions } from "../auth/roles";
 import { href } from "../routing";
 import { errorMessage, isStale } from "./errors";
-import { STATUS_LABEL, decimal, exceptionText, refusedCodes, text, timestamp } from "./format";
+import {
+  APPROVAL_REASON_LABEL,
+  STATUS_LABEL,
+  decimal,
+  exceptionText,
+  refusedCodes,
+  text,
+  timestamp,
+} from "./format";
 import { InvoiceEditForm } from "./InvoiceEditForm";
 
 type Mode = "view" | "edit" | "reject";
@@ -45,6 +59,22 @@ export function InvoiceDetailPage({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  const [accounting, setAccounting] = useState<AccountingValues | null>(null);
+  const needsAccounting = loaded?.invoice.invoiceType === "NON_PO";
+
+  useEffect(() => {
+    if (!needsAccounting) return;
+    let active = true;
+    api.accountingValues().then(
+      (values) => {
+        if (active) setAccounting(values);
+      },
+      () => undefined, // the selects stay empty; the confirmation names what is missing
+    );
+    return () => {
+      active = false;
+    };
+  }, [api, needsAccounting]);
 
   useEffect(() => {
     let active = true;
@@ -90,6 +120,9 @@ export function InvoiceDetailPage({
   const posting = invoice.status === "POSTING"; // SAPS-49
   const held = invoice.status === "ON_HOLD"; // SAPS-52
   const openCodes = invoice.exceptions.filter((e) => e.status === "OPEN").map((e) => e.code);
+  const nonPo = invoice.invoiceType === "NON_PO";
+  const reviewing = nonPo && openCodes.includes("EX2"); // "Confirm review" (SAPS-50, DEC-074)
+  const reasons = (invoice.approvalReasons ?? []).map((reason) => APPROVAL_REASON_LABEL[reason]);
   const refused = refusedCodes(openCodes);
 
   async function run(
@@ -134,7 +167,10 @@ export function InvoiceDetailPage({
   const accept = () =>
     void run(
       () => api.resolve(invoiceId, etag),
-      () => "Accepted. Matching runs again; the invoice is posted when it passes.",
+      (result) =>
+        result && result.invoice.status !== "MATCHING"
+          ? `Review confirmed. Next step: ${STATUS_LABEL[result.invoice.status]}.`
+          : "Accepted. Matching runs again; the invoice is posted when it passes.",
     );
   const processNow = () =>
     void run(
@@ -194,6 +230,7 @@ export function InvoiceDetailPage({
           {manager
             ? "This invoice waits for your decision."
             : "This invoice waits for approval by an Accounting Manager."}
+          {reasons.length > 0 && ` Reason: ${reasons.join("; ")}.`}
         </p>
       )}
       {held && (
@@ -277,7 +314,7 @@ export function InvoiceDetailPage({
                 title={refused.length > 0 ? `${refused.join(", ")} cannot be accepted as is` : undefined}
                 onClick={accept}
               >
-                Accept as is
+                {reviewing ? "Confirm review" : "Accept as is"}
               </button>
               <button type="button" className="danger" disabled={busy} onClick={() => setMode("reject")}>
                 Reject
@@ -298,7 +335,13 @@ export function InvoiceDetailPage({
       )}
 
       {mode === "edit" && (
-        <InvoiceEditForm invoice={invoice} busy={busy} onSave={save} onCancel={() => setMode("view")} />
+        <InvoiceEditForm
+          invoice={invoice}
+          busy={busy}
+          onSave={save}
+          onCancel={() => setMode("view")}
+          accounting={accounting ?? undefined}
+        />
       )}
       {mode === "reject" && (
         <form className="stack" aria-label="Reject invoice" onSubmit={reject}>
@@ -389,6 +432,8 @@ export function InvoiceDetailPage({
                 <th>Description</th>
                 <th>PO</th>
                 <th>DO number</th>
+                {nonPo && <th>GL account</th>}
+                {nonPo && <th>Cost center</th>}
                 <th className="num">Quantity</th>
                 <th className="num">Unit price</th>
                 <th className="num">Reference price</th>
@@ -411,6 +456,8 @@ export function InvoiceDetailPage({
                       ? ` → lot ${line.matchedDoNumber}`
                       : ""}
                   </td>
+                  {nonPo && <td>{text(line.glAccount)}</td>}
+                  {nonPo && <td>{text(line.costCenter)}</td>}
                   <td className="num">{decimal(line.quantity, 0)}</td>
                   <td className="num">{decimal(line.unitPrice)}</td>
                   <td

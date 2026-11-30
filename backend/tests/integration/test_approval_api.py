@@ -187,12 +187,13 @@ async def test_ds08_a_member_accepts_ex2_and_the_manager_sees_it_before_approvin
 ) -> None:  # BR-07, EC-06
     invoice_id = await api.sample(DS08)
     await api.claim("alice", invoice_id)
-    resolved = await api.resolve("alice", invoice_id)
-    assert resolved.status_code == 202 and resolved.json()["status"] == "MATCHING"  # SAPS-49 BR-04
-    await api.rematch(
-        invoice_id
-    )  # the workflow runs again: EX2 stays accepted, the total is above the threshold
-    assert (await api.get(invoice_id))["status"] == "PENDING_APPROVAL"
+    line = (await api.get(invoice_id))["lines"][0]
+    keep = ("lineNumber", "description", "poNumber", "poLineNumber", "quantity", "unitPrice", "lineAmount")
+    assigned = {**{k: line[k] for k in keep}, "glAccount": "640000", "costCenter": "CC-1000"}  # SAPS-50
+    assert (await api.update("alice", invoice_id, {"lines": [assigned]})).status_code == 200
+    resolved = await api.resolve("alice", invoice_id)  # "Confirm review": no re-run (SAPS-50, DEC-076)
+    assert resolved.status_code == 200 and resolved.json()["status"] == "PENDING_APPROVAL"
+    assert resolved.json()["approvalReasons"] == ["ABOVE_THRESHOLD"]
     body = await api.get(invoice_id, "manager")
     [accepted] = [e for e in body["exceptions"] if e["status"] == "RESOLVED"]
     assert (

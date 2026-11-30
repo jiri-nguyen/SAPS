@@ -115,6 +115,14 @@ export function summary(overrides: Partial<InvoiceSummary> = {}): InvoiceSummary
   };
 }
 
+export const ACCOUNTING = {
+  glAccounts: [
+    { code: "640000", name: "Consulting services" },
+    { code: "641000", name: "Facility services" },
+  ],
+  costCenters: [{ code: "CC-1000", name: "Finance" }],
+};
+
 export function fakeExceptionApi(overrides: Partial<ExceptionApi> = {}): ExceptionApi {
   return {
     getVersioned: vi.fn().mockResolvedValue(versioned(invoiceFixture())),
@@ -128,6 +136,7 @@ export function fakeExceptionApi(overrides: Partial<ExceptionApi> = {}): Excepti
     decide: vi.fn(),
     events: vi.fn().mockResolvedValue([]),
     fileUrl: (id: string) => `/v1/invoices/${id}/file`,
+    accountingValues: vi.fn().mockResolvedValue(ACCOUNTING),
     ...overrides,
   };
 }

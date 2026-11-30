@@ -1,0 +1,15 @@
+{
+  "gl_accounts": [
+    {"code": "640000", "name": "Consulting services"},
+    {"code": "641000", "name": "Facility services"},
+    {"code": "642000", "name": "IT services"},
+    {"code": "650000", "name": "Office supplies"},
+    {"code": "660000", "name": "Travel and meals"}
+  ],
+  "cost_centers": [
+    {"code": "CC-1000", "name": "Finance"},
+    {"code": "CC-2000", "name": "Operations"},
+    {"code": "CC-3000", "name": "IT"},
+    {"code": "CC-4000", "name": "Sales"}
+  ]
+}

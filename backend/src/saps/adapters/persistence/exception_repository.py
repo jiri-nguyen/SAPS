@@ -1,6 +1,6 @@
 """SQL implementation of the exception handling port (SAPS-20): one transaction per operation."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from datetime import datetime
 from decimal import Decimal
@@ -18,12 +18,13 @@ from saps.adapters.persistence.models import (
     InvoiceException,
     InvoiceLine,
     MatchingSettings,
+    Tenant,
 )
 from saps.adapters.persistence.notification_repository import SqlNotifications
 from saps.domain.acceptance import FingerprintLine, fingerprint
 from saps.domain.duplicates import normalize_invoice_number
 from saps.domain.exception_handling import InvoiceChange, InvoiceData, LineData, change_details
-from saps.domain.invoices import ApprovalDecision, ExceptionStatus, InvoiceStatus, MatchStatus
+from saps.domain.invoices import ApprovalDecision, ApprovalReason, ExceptionStatus, InvoiceStatus, MatchStatus
 from saps.ports.exception_handling import InvoiceForHandling
 from saps.ports.matching import OpenException
 
@@ -45,6 +46,9 @@ class SqlExceptionRepository(SqlNotifications):
         )
         if invoice is None:
             return None
+        company = (
+            await self._session.execute(select(Tenant.code, Tenant.time_zone).where(Tenant.id == tenant_id))
+        ).one_or_none()
         return InvoiceForHandling(
             id=invoice.id,
             tenant_id=invoice.tenant_id,
@@ -74,8 +78,10 @@ class SqlExceptionRepository(SqlNotifications):
                         ln.unit_price,
                         ln.line_amount,
                         ln.do_number,
+                        ln.gl_account,
+                        ln.cost_center,
                     )
-                    for ln in invoice.lines
+                    for ln in sorted(invoice.lines, key=lambda line: line.line_number)
                 ),
             ),
             open_exceptions=tuple(
@@ -83,6 +89,9 @@ class SqlExceptionRepository(SqlNotifications):
                 for e in invoice.exceptions
                 if e.status is ExceptionStatus.OPEN
             ),
+            invoice_type=invoice.invoice_type,
+            company_code=company.code if company else "",
+            time_zone=company.time_zone if company else "UTC",
         )
 
     async def current_approval_threshold(self, tenant_id: UUID) -> Decimal:
@@ -121,6 +130,16 @@ class SqlExceptionRepository(SqlNotifications):
     async def resolve(self, invoice: InvoiceForHandling, *, user_id: UUID, actor: str, now: datetime) -> None:
         """Accept the open exceptions as is (SAPS-49 BR-04, BR-05): each keeps the fingerprint of the values
         it was accepted on; the invoice goes to Matching and keeps its claim until the run decides."""
+        await self._accept_open(invoice, user_id=user_id, actor=actor, now=now)
+        await self._update_invoice(invoice.id, actor, status=InvoiceStatus.MATCHING)
+        details = {"codes": sorted({c.value for c in invoice.open_codes})}
+        self._add_event(invoice, InvoiceStatus.MATCHING, RESOLVE_ACTION, actor, now, details)
+        await self._session.flush()
+
+    async def _accept_open(
+        self, invoice: InvoiceForHandling, *, user_id: UUID, actor: str, now: datetime
+    ) -> None:
+        """Resolve the open exceptions as the user, each with the fingerprint of its values."""
         session = self._session
         row = (await session.execute(select(Invoice).where(Invoice.id == invoice.id))).scalar_one()
         lines = [
@@ -156,10 +175,36 @@ class SqlExceptionRepository(SqlNotifications):
                 code=exception.code,
                 invoice_date=row.invoice_date,
             )
-        await self._update_invoice(invoice.id, actor, status=InvoiceStatus.MATCHING)
-        details = {"codes": sorted({c.value for c in invoice.open_codes})}
-        self._add_event(invoice, InvoiceStatus.MATCHING, RESOLVE_ACTION, actor, now, details)
-        await session.flush()
+
+    async def confirm_review(
+        self,
+        invoice: InvoiceForHandling,
+        *,
+        status: InvoiceStatus,
+        reasons: Sequence[ApprovalReason],
+        threshold: Decimal,
+        user_id: UUID,
+        actor: str,
+        now: datetime,
+    ) -> None:
+        """SAPS-50 BR-04: resolve the open exceptions with fingerprints and go on at once, no re-run."""
+        await self._accept_open(invoice, user_id=user_id, actor=actor, now=now)
+        await self._update_invoice(
+            invoice.id,
+            actor,
+            status=status,
+            requires_approval=status is InvoiceStatus.PENDING_APPROVAL,
+            approval_threshold_applied=threshold,
+            approval_reasons=[r.value for r in reasons] or None,
+            assigned_to=None,
+        )
+        details = {
+            "codes": sorted({c.value for c in invoice.open_codes}),
+            "review": True,
+            "reasons": [r.value for r in reasons],
+        }
+        self._add_event(invoice, status, RESOLVE_ACTION, actor, now, details)
+        await self._session.flush()
 
     async def reject(self, invoice: InvoiceForHandling, reason: str, *, actor: str, now: datetime) -> None:
         await self._update_invoice(
@@ -259,6 +304,8 @@ class SqlExceptionRepository(SqlNotifications):
                 "unit_price": data.unit_price,
                 "line_amount": data.line_amount,
                 "do_number": data.do_number,
+                "gl_account": data.gl_account,
+                "cost_center": data.cost_center,
                 "updated_by": actor,
             }
             line = existing.pop(data.line_number, None)

@@ -12,7 +12,7 @@
         {"username": "member2@vn.example.com", "display_name": "Accounting Member 2", "role": "ACCOUNTING_MEMBER"},
         {"username": "manager1@vn.example.com", "display_name": "Accounting Manager 1", "role": "ACCOUNTING_MANAGER"}
       ],
-      "erp": ["ds-*/erp/*.json"]
+      "erp": ["ds-*/erp/*.json", "master/erp/*.json"]
     },
     {
       "code": "sg",
@@ -26,7 +26,7 @@
         {"username": "member2@sg.example.com", "display_name": "Accounting Member 2", "role": "ACCOUNTING_MEMBER"},
         {"username": "manager1@sg.example.com", "display_name": "Accounting Manager 1", "role": "ACCOUNTING_MANAGER"}
       ],
-      "erp": ["ds-*/erp/*.json"]
+      "erp": ["ds-*/erp/*.json", "master/erp/*.json"]
     },
     {
       "code": "my",
@@ -40,7 +40,7 @@
         {"username": "member2@my.example.com", "display_name": "Accounting Member 2", "role": "ACCOUNTING_MEMBER"},
         {"username": "manager1@my.example.com", "display_name": "Accounting Manager 1", "role": "ACCOUNTING_MANAGER"}
       ],
-      "erp": ["ds-*/erp/*.json"]
+      "erp": ["ds-*/erp/*.json", "master/erp/*.json"]
     }
   ]
 }
