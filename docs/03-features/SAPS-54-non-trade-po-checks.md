@@ -183,10 +183,10 @@ Fixtures (Q1: fixtures instead of a setting):
 | Q2 | Should an invoice dated in the future (after today) be checked? | No, not asked; it can be added later | Product Owner (Customer) | — | answered: no ([MTG-20270301-13](../01-requirements/meetings/2027-03-01-non-trade-po-checks-details.md)) |
 
 ## 8. Documentation Checklist
-- [ ] API spec updated (`api/*.yaml`, 0.11.0)
-- [ ] Data model: InvoiceException codes, §4.2 PurchaseOrder `po_date`
-- [ ] Glossary: Late PO, Delayed invoice, EX14, EX15
-- [ ] SAPS-19, SAPS-20, SAPS-22, SAPS-28, SAPS-49 notes
-- [ ] Test strategy: DS-03, DS-16 changed; DS-26 … DS-28
-- [ ] Developer Guide: how to see EX14 and EX15; refresh the fixture dates before a later demo
-- [ ] arc42 §11: technical debt for fixture dates that age
+- [x] API spec updated (`api/*.yaml`, 0.11.0)
+- [x] Data model: InvoiceException codes, §4.2 PurchaseOrder `po_date`
+- [x] Glossary: Late PO, Delayed invoice, EX14, EX15
+- [x] SAPS-19, SAPS-20, SAPS-22, SAPS-28, SAPS-49 notes
+- [x] Test strategy: DS-03, DS-16 changed; DS-26 … DS-28
+- [x] Developer Guide: how to see EX14 and EX15; refresh the fixture dates before a later demo
+- [x] arc42 §11: technical debt for fixture dates that age

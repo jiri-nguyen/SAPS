@@ -10,6 +10,9 @@ related: [MTG-20270301-9, MTG-20270301-11, DEC-070, SCP-IN-04, SCP-IN-05, SCP-IN
 
 # SAPS-49 — Straight-through posting to the ERP
 
+> **Note ([SAPS-54](SAPS-54-non-trade-po-checks.md), 2027-03-01):** BR-01 applies the approval threshold only to non-trade PO and
+> non-PO invoices; trade PO invoices go to Posting whatever their total ([DEC-071](../01-requirements/decision-log.md#dec-071)).
+
 ## 1. Summary
 Invoices are posted to the ERP at the end of the workflow, without a final review
 ([DEC-063](../01-requirements/decision-log.md#dec-063)). An invoice whose workflow passes is posted automatically;

@@ -10,6 +10,10 @@ related: [UC-02, UC-03, SCP-IN-03, DEC-005, DEC-006, DEC-007, DEC-010, DEC-015, 
 
 # SAPS-19 — Invoice matching
 
+> **Note ([SAPS-54](SAPS-54-non-trade-po-checks.md), 2027-03-01):** BR-12 now depends on the invoice type: trade PO invoices
+> are never approved ([DEC-071](../01-requirements/decision-log.md#dec-071)). Non-trade PO invoices also get the late PO (EX14) and
+> delayed invoice (EX15) checks.
+
 > **Note ([SAPS-51](SAPS-51-trade-po-lot-matching.md), 2027-03-01):** for trade PO invoices BR-06 (price against the PO) is
 > replaced by the PIR price check and BR-07 (all goods receipts summed) by matching per received lot, with BR-07 kept as a
 > second check per PO line. PO and non-trade rules are unchanged; only open POs are matched. New exceptions EX11 – EX13.
