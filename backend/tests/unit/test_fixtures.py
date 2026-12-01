@@ -50,7 +50,7 @@ def test_committed_schema_is_up_to_date() -> None:
 
 
 def test_every_demo_scenario_has_its_samples() -> None:  # TS-05, BR-07
-    scenarios = {f"ds-{n:02d}" for n in range(1, 31)} - NO_SAMPLE_NEEDED
+    scenarios = {f"ds-{n:02d}" for n in range(1, 32)} - NO_SAMPLE_NEEDED
     with_samples = {Path(entry.data).parts[0] for entry in SAMPLES}
     unregistered = {p.parts[-3] for p in FIXTURES.glob("*/unregistered/*.*") if p.suffix != ".json"}
     assert scenarios == with_samples | unregistered
