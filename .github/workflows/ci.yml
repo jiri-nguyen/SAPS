@@ -195,9 +195,9 @@ jobs:
           ds26="$(upload backend/fixtures/ds-26/invoices/ds-26-non-trade-above-threshold.pdf "ci-ds26-$GITHUB_RUN_ID")"
           wait_for "$ds26" PENDING_APPROVAL ""   # non-trade PO above the approval threshold
           sign_in manager1@vn.example.com manager-jar
-          test "$(curl -s -o /dev/null -w '%{http_code}' -b upload-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"APPROVED"}' "$base/invoices/$ds26/approval")" = 403   # a member cannot decide
-          test "$(curl -s -o /dev/null -w '%{http_code}' -b manager-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"REJECTED"}' "$base/invoices/$ds26/approval")" = 422
-          curl -fsS -b manager-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"APPROVED"}' "$base/invoices/$ds26/approval" | grep -q '"status":"POSTING"'   # SAPS-22, SAPS-49: an approval ends in posting
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b upload-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"APPROVED","level":1}' "$base/invoices/$ds26/approval")" = 403   # a member cannot decide
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b manager-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"REJECTED","level":1}' "$base/invoices/$ds26/approval")" = 422
+          curl -fsS -b manager-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"APPROVED","level":1}' "$base/invoices/$ds26/approval" | grep -q '"status":"POSTING"'   # SAPS-22, SAPS-49: an approval ends in posting
           wait_for "$ds26" POSTED ""
           test "$(curl -s -o /dev/null -w '%{http_code}' -b upload-jar -H "$origin" -X POST "$base/invoices/$ds01/confirmation")" = 404   # the final review is gone (DEC-063)
           curl -fsS -b upload-jar "$base/invoices/$ds01" | python3 -c 'import json, sys
@@ -392,7 +392,7 @@ jobs:
           docker compose logs worker | grep -q '"message": "invoices_released"'
           # posting waits on a closed day too (SAPS-49 BR-11, DEC-070): approval is worked on, posting is held
           put "{\"rules\":[{\"kind\":\"DATE\",\"date\":\"$today\",\"label\":\"CI\"}]}" | grep -q '"closedToday":true'
-          curl -fsS -b calendar-manager-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"APPROVED"}' "$base/invoices/$second/approval" | grep -q '"status":"POSTING"'
+          curl -fsS -b calendar-manager-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"APPROVED","level":1}' "$base/invoices/$second/approval" | grep -q '"status":"POSTING"'
           for i in $(seq 1 20); do docker compose logs worker | grep -q '"message": "posting_held"' && break; sleep 1; done
           docker compose logs worker | grep -q '"message": "posting_held"'
           sleep 12   # more than two release ticks: a closed company keeps its held postings
@@ -472,8 +472,8 @@ jobs:
           confirmed="$(confirm "$ds08")"
           test "$(echo "$confirmed" | tail -1)" = 200
           echo "$confirmed" | head -1 | field '(d["status"], d["approvalReasons"])' | grep -q "('PENDING_APPROVAL', \['ABOVE_THRESHOLD'\])"
-          test "$(curl -s -o /dev/null -w '%{http_code}' -b accept-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"APPROVED"}' "$base/invoices/$ds08/approval")" = 403
-          curl -fsS -b accept-manager-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"APPROVED"}' "$base/invoices/$ds08/approval" | grep -q '"status":"POSTING"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b accept-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"APPROVED","level":1}' "$base/invoices/$ds08/approval")" = 403
+          curl -fsS -b accept-manager-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"APPROVED","level":1}' "$base/invoices/$ds08/approval" | grep -q '"status":"POSTING"'
           wait_for "$ds08" POSTED ""
           curl -fsS -b accept-jar "$base/invoices/$ds08" | python3 -c 'import json, sys
           d = json.load(sys.stdin)
@@ -521,7 +521,72 @@ jobs:
           wait_for "$ds28" EXCEPTION EX15   # dated more than 3 months before today (DEC-073)
           ds16="$(upload $fixtures/ds-16/invoices/ds-16-rejected-at-approval.pdf ci-ds16)"
           wait_for "$ds16" PENDING_APPROVAL ""   # non-trade PO above the threshold (DEC-071)
-          curl -fsS -b nt-manager-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"REJECTED","comment":"Not agreed."}' "$base/invoices/$ds16/approval" | grep -q '"status":"REJECTED"'
+          curl -fsS -b nt-manager-jar -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"REJECTED","level":1,"comment":"Not agreed."}' "$base/invoices/$ds16/approval" | grep -q '"status":"REJECTED"'
+      - name: Approval route with three levels (SAPS-55, DS-31)
+        run: |
+          web=http://localhost:5173
+          base=$web/v1
+          origin="Origin: http://localhost:5173"
+          password="$(grep '^SEED_USER_PASSWORD=' .env | cut -d= -f2)"
+          field() { python3 -c 'import json, sys; d = json.load(sys.stdin); print(eval(sys.argv[1]))' "$1"; }
+          for who in member1 member2 member3 manager1; do
+            .github/scripts/sign-in.sh $web $who@vn.example.com "$password" route-$who-jar > /dev/null
+          done
+          code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          # The approver picker: the 5 members and 2 managers of Demo Vietnam (Q1); only a manager reads it
+          test "$(curl -fsS -b route-manager1-jar $base/users | field 'len(d)')" = 7
+          test "$(code -b route-member1-jar $base/users)" = 403
+          test "$(code -b route-member1-jar $base/approval-routes)" = 403
+          id_of() { curl -fsS -b route-manager1-jar $base/users | field "[u['id'] for u in d if u['displayName'] == '$1'][0]"; }
+          m1="$(id_of 'Accounting Member 1')"; m2="$(id_of 'Accounting Member 2')"; m3="$(id_of 'Accounting Member 3')"
+          boss="$(id_of 'Accounting Manager 1')"
+          put_route() {  # $1 invoice type, $2 JSON body → HTTP status
+            code -b route-manager1-jar -H "$origin" -H 'Content-Type: application/json' -X PUT -d "$2" "$base/approval-routes/$1"
+          }
+          route='{"levels":[{"approverIds":["'$m1'","'$m2'"]},{"approverIds":["'$m3'"]},{"approverIds":["'$boss'"]}]}'
+          test "$(put_route TRADE_PO "$route")" = 404   # trade PO invoices are not approved (DEC-071)
+          test "$(put_route NON_TRADE_PO '{"levels":[]}')" = 422
+          test "$(put_route NON_TRADE_PO '{"levels":[{"approverIds":[]}]}')" = 422
+          test "$(put_route NON_TRADE_PO '{"levels":[{"approverIds":["'$m1'"]},{"approverIds":["'$m1'"]}]}')" = 422   # a person once
+          test "$(put_route NON_TRADE_PO "$route")" = 200
+          curl -fsS -b route-manager1-jar $base/approval-routes | field '[len(r["levels"]) for r in d["routes"] if r["levels"]]' | grep -q '\[3\]'
+          upload() { curl -fsS -b route-member1-jar -H "$origin" -H "Idempotency-Key: $2-$GITHUB_RUN_ID" -F "file=@$1;type=application/pdf" "$base/invoices" | field 'd["id"]'; }
+          state_of() { curl -fsS -b route-member1-jar "$base/invoices/$1" | field 'd["status"] + " " + str((d["approvalRoute"] or {}).get("currentLevel"))'; }
+          wait_for() {  # $1 invoice id, $2 expected "status level"
+            for i in $(seq 1 40); do [ "$(state_of "$1")" = "$2" ] && return 0; sleep 1; done
+            echo "invoice $1 is '$(state_of "$1")', expected '$2'"; docker compose logs worker; return 1
+          }
+          decide() {  # $1 jar, $2 invoice id, $3 decision, $4 level → HTTP status
+            code -b $1 -H "$origin" -H 'Content-Type: application/json' -d '{"decision":"'$3'","level":'$4'}' "$base/invoices/$2/approval"
+          }
+          ds31="$(upload backend/fixtures/ds-31/invoices/ds-31-approval-route.pdf ci-ds31)"
+          wait_for "$ds31" "PENDING_APPROVAL 1"   # a copy of the route, level 1 (DEC-079)
+          curl -fsS -b route-member1-jar $base/invoices/$ds31 | field '(d["approvalRoute"]["defaultRoute"], len(d["approvalRoute"]["levels"]), d["canDecideApproval"])' | grep -q "(False, 3, True)"
+          test "$(decide route-member3-jar $ds31 APPROVED 1)" = 403   # not named at level 1
+          test "$(decide route-member1-jar $ds31 APPROVED 2)" = 409   # level 2 does not wait yet
+          test "$(decide route-member2-jar $ds31 APPROVED 1)" = 200   # one of the two approvers decides level 1
+          wait_for "$ds31" "PENDING_APPROVAL 2"
+          test "$(decide route-member1-jar $ds31 APPROVED 1)" = 409   # the level was decided: the first decision is final
+          test "$(decide route-member2-jar $ds31 APPROVED 2)" = 403   # nobody decides two levels (DEC-078)
+          queue() { curl -fsS -b $1 "$base/invoices?status=PENDING_APPROVAL&approver=me" | field '[i["id"] for i in d["items"]]'; }
+          queue route-member3-jar | grep -q "$ds31"   # the Approval queue of the approver of level 2
+          if queue route-member1-jar | grep -q "$ds31"; then echo "member1 must not see level 2"; exit 1; fi
+          test "$(decide route-member3-jar $ds31 APPROVED 2)" = 200
+          wait_for "$ds31" "PENDING_APPROVAL 3"
+          test "$(decide route-manager1-jar $ds31 APPROVED 3)" = 200   # the last level: posted to the ERP
+          for i in $(seq 1 40); do
+            [ "$(curl -fsS -b route-member1-jar $base/invoices/$ds31 | field 'd["status"]')" = POSTED ] && break
+            sleep 1
+          done
+          curl -fsS -b route-member1-jar $base/invoices/$ds31 | python3 -c 'import json, sys
+          d = json.load(sys.stdin)
+          assert d["status"] == "POSTED" and d["erpDocumentNumber"].startswith("MOCK-"), d
+          levels = d["approvalRoute"]["levels"]
+          assert [lvl["decision"]["decidedBy"]["displayName"] for lvl in levels] == [
+              "Accounting Member 2", "Accounting Member 3", "Accounting Manager 1"], levels
+          assert d["approvalRoute"]["currentLevel"] is None and d["canDecideApproval"] is False'
+          # the approvers of level 1 were asked, the others were not asked yet at that time
+          curl -fsS -b route-member2-jar $base/notifications | field '[n["type"] for n in d["items"]]' | grep -q APPROVAL_REQUESTED
       - name: Keycloak realm with the demo companies (SAPS-43)
         run: |
           kc=http://localhost:8080
@@ -533,7 +598,7 @@ jobs:
           token="$(curl -fsS -d client_id=admin-cli -d grant_type=password --data-urlencode "username=$admin_user" \
             --data-urlencode "password=$admin_password" $kc/realms/master/protocol/openid-connect/token | field 'd["access_token"]')"
           api() { curl -fsS -H "Authorization: Bearer $token" "$kc/admin/realms/saps$1"; }
-          test "$(api '/users?max=100' | field 'len(d)')" = 9
+          test "$(api '/users?max=100' | field 'len(d)')" = 21
           test "$(api '' | field '(d["bruteForceProtected"], d["registrationAllowed"])')" = "(True, False)"
           test "$(api '/clients?clientId=saps-web' | field '(d[0]["publicClient"], d[0]["directAccessGrantsEnabled"], d[0]["standardFlowEnabled"])')" = "(False, False, True)"
           test "$(api '/groups?search=sg' | field '[g["path"] for s in d for g in s.get("subGroups", [])]')" = "['/companies/sg']"
