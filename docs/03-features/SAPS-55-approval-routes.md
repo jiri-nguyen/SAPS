@@ -1,7 +1,7 @@
 ---
 id: "SAPS-55"
 title: "SAPS-55 — Approval routes with several levels"
-status: draft            # draft | in-review | approved | deprecated
+status: approved         # draft | in-review | approved | deprecated
 owner: "Claude Code (developer)"
 reviewers: ["Solution Architect / Tech Lead (our company)"]
 last_updated: 2027-03-01
@@ -68,7 +68,7 @@ An invoice keeps the route it entered approval with. A company without a route k
 | SAPS Worker | modified | Matching takes the snapshot when a non-trade PO invoice goes to Pending approval and notifies the approvers of level 1 |
 | SAPS Web App | modified | New screen "Approval routes" (Accounting Manager); Approval queue for both roles; the invoice page shows the route, the levels and the decision buttons for whoever may decide |
 | SAPS Database | modified | `approval_route`, `approval_route_approver`; `invoice.approval_route`, `invoice.approval_level`; `approval.level`, `approval.as_fallback` (migration 0015) |
-| Keycloak, fixtures | modified | Demo user `member3@vn.example.com` for the three-level example (Q1) |
+| Keycloak, fixtures | modified | Every demo company gets 5 Accounting Members and 2 Accounting Managers (Q1) |
 
 ### 3.2 Main Flow
 ```mermaid
@@ -111,7 +111,7 @@ sequenceDiagram
 | EC-06 | The route changes while invoices wait | Waiting invoices keep their snapshot (BR-05) | waiting count in the response |
 | EC-07 | A named approver loses access after the snapshot | Others of the level or a fallback manager decide; the route screen marks the user (BR-09) | — |
 | EC-08 | Nobody named on the level is active when the invoice enters it | The Accounting Managers are notified | Log `approval_level_no_approver` |
-| EC-09 | Every person still able to decide has already decided another level | The invoice waits; an Accounting Manager who has not decided yet can still decide (Q2) | Log `approval_level_no_approver` |
+| EC-09 | Every person still able to decide has already decided another level | The invoice waits; an Accounting Manager who has not decided yet can still decide; no exception to BR-07, not even for a rejection (Q2) | Log `approval_level_no_approver` |
 | EC-10 | Invoices already in Pending approval when the feature is released | They follow the default route: level 1, any Accounting Manager | migration |
 | EC-11 | Sending `post_invoice` fails after the last level | Stays in Posting; the sweeper re-sends (SAPS-49 BR-12) | Log `posting_not_sent` |
 
@@ -155,7 +155,9 @@ The new tables carry `tenant_id` with row-level security, like every tenant-owne
 
 ### 3.8 Configuration & Feature Flags
 None. Fixtures (Q1):
-- new user `member3@vn.example.com` (Accounting Member) in `companies.json` and in the Keycloak realm import;
+- every demo company (`vn`, `sg`, `my`) has `member1` – `member5` (Accounting Members) and `manager1`, `manager2`
+  (Accounting Managers) at its e-mail domain, in `companies.json` and in the Keycloak realm import
+  (`deploy/keycloak/realm-saps.json`); new users: `member3` – `member5`, `manager2`;
 - no route is seeded: the demo starts on the default route, and the manager sets the route in the demo.
 
 ### 3.9 Observability
@@ -199,8 +201,8 @@ approval left: any Accounting Manager decides as before. Saved routes are lost.
 ## 7. Open Questions
 | # | Question | Proposal | Asked to | Due | Status |
 |---|---|---|---|---|---|
-| Q1 | The demo companies have member1, member2 and manager1. The Product Owner's example has member3. Add `member3@vn.example.com` to the fixtures and the Keycloak realm? | Yes, for Demo Vietnam only; the other companies use member1 → member2 → manager1 | Product Owner (Customer) | TBD | open |
-| Q2 | EC-09: everyone who could decide a level has already decided another level of the invoice. Example: the only Accounting Manager approved level 1 as a fallback and is the only person left for level 2. The invoice can then never be decided. Allow that manager to **reject** (not approve) in this case? | No. The invoice waits; another Accounting Manager can decide; the logs show it. It needs a company with one manager whose named approvers all lost access. | Product Owner (Customer) | TBD | open |
+| Q1 | The demo companies have member1, member2 and manager1. The Product Owner's example has member3. Add demo users? | — | Product Owner (Customer) | — | answered: every demo company gets 5 Accounting Members and 2 Accounting Managers (§3.8) |
+| Q2 | EC-09: everyone who could decide a level has already decided another level of the invoice. Example: the only Accounting Manager approved level 1 as a fallback and is the only person left for level 2. The invoice can then never be decided. Allow that manager to **reject** (not approve) in this case? | No. The invoice waits; another Accounting Manager can decide; the logs show it. It needs a company with one manager whose named approvers all lost access. | Product Owner (Customer) | — | answered: agreed, no exception |
 
 ## 8. Documentation Checklist
 - [ ] API spec updated (`api/*.yaml`, 0.13.0)
