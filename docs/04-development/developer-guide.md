@@ -120,6 +120,13 @@ cd ../frontend && npm ci && npm run dev                        # SAPS Web App on
   `ds-03-above-threshold.pdf` uploaded by `member1@vn.example.com`), open the invoice (the accepted EX2 shows who accepted it and when) and
   **Approve** (Posting, then Posted; nobody is notified) or **Reject** with a comment (Rejected, no notification). A member sees that the
   invoice waits for a manager and has no decision buttons.
+- Approval routes ([SAPS-55](../03-features/SAPS-55-approval-routes.md)): every demo company has `member1` – `member5` and `manager1`, `manager2`
+  at its e-mail domain. As `manager1@vn.example.com`, open **Approval routes**, add up to 5 levels per invoice type (Non-trade PO, Non-PO) and tick
+  the approvers of each level (Accounting Members or Managers; a person once per route), then **Save route**. Upload `ds-31-approval-route.pdf`:
+  the invoice copies the route and waits at level 1. A named approver opens **Approval queue**, opens the invoice and **Approve**; the next level
+  is asked until the last level approves (Posting, then Posted). A manager who is not named may decide as a fallback; nobody decides two levels.
+  Without a route the default route applies (one level, any manager). An existing local Keycloak keeps its old realm: create the stack again
+  (`docker compose down -v`) or import `deploy/keycloak/realm-saps.json` to get the new users.
 - Posting ([SAPS-49](../03-features/SAPS-49-straight-through-posting.md)): there is no final review and no Review queue any more. The whole demo chain:
   `member1@vn.example.com` uploads DS-03 → `manager1@vn.example.com` approves → the invoice is Posted with a mock ERP document number
   (`ERP_POSTING_ADAPTER=mock`). With a closed day in the processing calendar the invoice waits in Posting and is posted when the

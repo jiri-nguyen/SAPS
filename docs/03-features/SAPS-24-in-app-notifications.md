@@ -10,6 +10,8 @@ related: [UC-08, SCP-IN-08, DEC-021, DEC-037, DEC-040, ADR-0004, ADR-0007, ADR-0
 
 # SAPS-24 — In-app notifications
 
+> **Note ([SAPS-55](SAPS-55-approval-routes.md), 2027-03-01):** `APPROVAL_REQUESTED` goes to the approvers of the level the invoice waits at, which may be Accounting Members; on the default route and when no named approver of the level can sign in it goes to the Accounting Managers. The next level is notified when the previous one approves.
+
 ## 1. Summary
 Users learn about work waiting for them through in-app notifications: Accounting Members about exceptions and final
 reviews, Accounting Managers about approvals. Notifications are created together with the status change that causes

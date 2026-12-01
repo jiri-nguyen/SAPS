@@ -19,10 +19,10 @@ related: [MTG-20261114, MTG-20261121, MTG-20261128, DEC-012, DEC-015, DEC-033, D
 | 1-way matching | Validation of a non-PO invoice without a PO. In the PoC there are no automated checks: the invoice goes directly to an Accounting Member for manual review. | Đối chiếu 1 chiều | — |
 | 2-way matching | Line-level comparison of a non-trade PO invoice with its purchase order: unit price within the price tolerance, quantity not above the PO quantity not yet invoiced. | Đối chiếu 2 chiều | — |
 | 3-way matching | Line-level comparison of a trade PO invoice with its purchase order and goods receipts: unit price within the price tolerance, quantity not above the received-not-invoiced quantity. | Đối chiếu 3 chiều | — |
-| Accounting Manager | Customer staff member who approves invoices whose total amount is above the approval threshold. | Kế toán trưởng / Trưởng phòng kế toán | Approver, manager |
+| Accounting Manager | Customer staff member who sets the approval routes, approves invoices as the approver of a level or as a fallback, and sets the settings and the calendar of the company. | Kế toán trưởng / Trưởng phòng kế toán | Approver, manager |
 | Accounting Member | Customer staff member who uploads invoices, reviews and updates exceptions manually, and checks the final result. | Nhân viên kế toán | Accountant, AP clerk |
 | Accounts Payable | The process and ledger for amounts the company owes its vendors. | Công nợ phải trả | Payables |
-| Approval | The Accounting Manager's decision (approve or reject) on an invoice above the approval threshold. Entity `Approval` ([data model](../data-model.md#approval)). | Phê duyệt | Sign-off |
+| Approval | A decision (approve or reject) on one level of an invoice's approval route, for an invoice that needs approval (above the approval threshold, or a delayed non-PO invoice). Entity `Approval` ([data model](../data-model.md#approval)). | Phê duyệt | Sign-off |
 | Approval threshold | Invoice total amount, tax included, above which Accounting Manager approval is required. Configurable by the Accounting Manager; default 300 USD ([DEC-015](../../01-requirements/decision-log.md#dec-015)). | Ngưỡng phê duyệt | Approval limit |
 | Closed day | A day of the company's time zone on which its processing calendar holds new invoices ([SAPS-52](../../03-features/SAPS-52-processing-calendar.md)). | Ngày đóng xử lý | Blackout day |
 | Completed | PoC final state after the Accounting Member confirmed the result: ready for posting. Phase 2 has no final review ([DEC-063](../../01-requirements/decision-log.md#dec-063)): invoices are Posted instead; Completed remains on invoices of earlier versions. Posting by hand and payment were outside Smart-AP-Suite ([SCP-OUT-03](../../01-requirements/scope.md#4-out-of-scope), [SCP-OUT-08](../../01-requirements/scope.md#4-out-of-scope)). | Hoàn tất | Paid, closed |
@@ -40,6 +40,11 @@ related: [MTG-20261114, MTG-20261121, MTG-20261128, DEC-012, DEC-015, DEC-033, D
 | Cost center | Organizational unit a line of a non-PO invoice is charged to; entered with the GL account. | Trung tâm chi phí | — |
 | Accounting assignment | The GL account and cost center of an invoice line; required to confirm the review of a non-PO invoice; sent with the posting. | Phân bổ hạch toán | — |
 | Confirm review | Action of the Accounting Member that closes EX2 of a non-PO invoice; the workflow does not run again ([DEC-076](../../01-requirements/decision-log.md#dec-076)). | Xác nhận rà soát | — |
+| Approval route | The levels an invoice that needs approval goes through, with the approvers of each level; one route per invoice type (Non-trade PO, Non-PO) and company, set by the Accounting Manager on one screen ([DEC-077](../../01-requirements/decision-log.md#dec-077)). Entities `ApprovalRoute`, `ApprovalRouteApprover` ([data model](../data-model.md#approvalroute)). | Luồng phê duyệt | Approval workflow |
+| Approval level | One step of an approval route, 1 – 5 in order; one approver of the level decides ([DEC-078](../../01-requirements/decision-log.md#dec-078)). | Cấp phê duyệt | Approval step |
+| Approver | An Accounting Member or Accounting Manager named on a level of an approval route. | Người phê duyệt | — |
+| Default route | The route of a company that has not set one: one level, decided by any Accounting Manager ([DEC-079](../../01-requirements/decision-log.md#dec-079)). | Luồng phê duyệt mặc định | — |
+| Fallback approval | A decision at a level by an Accounting Manager who is not named on it; the invoice shows "as fallback" ([DEC-078](../../01-requirements/decision-log.md#dec-078)). | Phê duyệt thay | — |
 | Approval reason | Why an invoice waits for the Accounting Manager: `ABOVE_THRESHOLD` or `DELAYED_INVOICE` ([DEC-075](../../01-requirements/decision-log.md#dec-075)). | Lý do phê duyệt | — |
 | Exception queue | Shared list of invoices in status Exception; any available Accounting Member picks one up. | Hàng đợi ngoại lệ | Inbox, task list |
 | Extracted invoice | Invoice data returned by the Extraction Port for an uploaded file ([data model](../data-model.md#42-external-entities-read-through-ports-not-stored)). | Dữ liệu hóa đơn đã trích xuất | OCR result |
@@ -83,7 +88,7 @@ related: [MTG-20261114, MTG-20261121, MTG-20261128, DEC-012, DEC-015, DEC-033, D
 ## 12.2 Architecture Element Names
 | Name | C4 type | Description | Appears in |
 |---|---|---|---|
-| Accounting Manager | Person | Approves invoices above the approval threshold. | L1, L2 |
+| Accounting Manager | Person | Sets the approval routes; approves invoices as a named approver or as a fallback. | L1, L2 |
 | Accounting Member | Person | Uploads invoices, handles exceptions, checks the final result. | L1, L2 |
 | Dummy ERP Adapter | Component | PoC implementation of the ERP Data Port; reads fixture files ([ADR-0001](../adr/0001-isolate-extraction-and-erp-behind-ports.md)). | L3 |
 | Dummy Extraction Adapter | Component | PoC implementation of the Extraction Port; reads fixture files ([ADR-0001](../adr/0001-isolate-extraction-and-erp-behind-ports.md)). | L3 |

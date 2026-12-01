@@ -13,6 +13,7 @@ related: [UC-04, UC-05, SCP-IN-06, SCP-IN-14, DEC-009, DEC-013, DEC-014, DEC-015
 > **Note ([SAPS-54](SAPS-54-non-trade-po-checks.md), 2027-03-01):** only non-trade PO and non-PO invoices above the threshold
 > wait for approval; trade PO invoices are posted without it ([DEC-071](../01-requirements/decision-log.md#dec-071)).
 
+> **Note ([SAPS-55](SAPS-55-approval-routes.md), 2027-03-01):** an invoice goes through the levels of the company's approval route (up to 5, named approvers per level, Accounting Members or Managers). `decideInvoiceApproval` takes the `level`; an approval below the last level keeps the invoice in Pending approval at the next level; any Accounting Manager may decide as a fallback; nobody decides two levels. Without a route the default route applies: one level, any Accounting Manager, as described here.
 > **Note ([SAPS-50](SAPS-50-non-po-review.md), 2027-03-01):** a non-PO invoice also waits for the Accounting Manager when it is more than
 > 3 months old (DEC-075). The approval screen names the reasons (`approvalReasons`).
 > **Note ([SAPS-49](SAPS-49-straight-through-posting.md), 2027-03-01):** an approval now sends the invoice to **Posting**

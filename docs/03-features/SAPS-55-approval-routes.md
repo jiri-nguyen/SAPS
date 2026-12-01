@@ -158,7 +158,8 @@ None. Fixtures (Q1):
 - every demo company (`vn`, `sg`, `my`) has `member1` – `member5` (Accounting Members) and `manager1`, `manager2`
   (Accounting Managers) at its e-mail domain, in `companies.json` and in the Keycloak realm import
   (`deploy/keycloak/realm-saps.json`); new users: `member3` – `member5`, `manager2`;
-- no route is seeded: the demo starts on the default route, and the manager sets the route in the demo.
+- no route is seeded: the demo starts on the default route, and the manager sets the route in the demo;
+- new sample DS-31 (non-trade PO invoice of 440 USD, vendor V002): a second invoice above the threshold, so a route can be set after DS-26 was approved on the default route.
 
 ### 3.9 Observability
 - Logs:
@@ -187,7 +188,7 @@ approval left: any Accounting Manager decides as before. Saved routes are lost.
 | TS-05 | `approver=me` for a member and a manager; RLS on the new tables | Integration | BR-08 |
 | TS-06 | Migration 0015 on a database with a waiting invoice and an earlier approval | Integration | EC-10 |
 | TS-07 | Web App: route editor (add and remove levels, pick approvers, limit 5, errors, waiting count); Approval queue for members; invoice page route and buttons | Unit (Vitest) | BR-03, BR-08, BR-10 |
-| TS-08 | CI smoke: manager sets DS-26's route (member1 → member2 → manager1); each level approves; Posted. A member not named → `403`. | E2E | all |
+| TS-08 | CI smoke: the manager sets the Non-trade PO route (member1 or member2, member3, manager1); DS-31 goes through the three levels to Posted. A member not named → `403`. | E2E | all |
 
 ## 6. Decisions
 | Decision | Rationale | ADR |
@@ -205,10 +206,10 @@ approval left: any Accounting Manager decides as before. Saved routes are lost.
 | Q2 | EC-09: everyone who could decide a level has already decided another level of the invoice. Example: the only Accounting Manager approved level 1 as a fallback and is the only person left for level 2. The invoice can then never be decided. Allow that manager to **reject** (not approve) in this case? | No. The invoice waits; another Accounting Manager can decide; the logs show it. It needs a company with one manager whose named approvers all lost access. | Product Owner (Customer) | — | answered: agreed, no exception |
 
 ## 8. Documentation Checklist
-- [ ] API spec updated (`api/*.yaml`, 0.13.0)
-- [ ] Data model: ApprovalRoute, ApprovalRouteApprover, Invoice, Approval, Notification, ERD
-- [ ] Glossary: Approval route, Approval level, Approver, Default route, Fallback approval
-- [ ] arc42 §1: UC-11 Set approval route; use case diagram
-- [ ] SAPS-22, SAPS-24 notes
-- [ ] Test strategy: approval route scenario
-- [ ] Developer Guide: how to set a route and approve per level
+- [x] API spec updated (`api/*.yaml`, 0.13.0)
+- [x] Data model: ApprovalRoute, ApprovalRouteApprover, Invoice, Approval, Notification, ERD
+- [x] Glossary: Approval route, Approval level, Approver, Default route, Fallback approval
+- [x] arc42 §1: UC-11 Set approval route; use case diagram
+- [x] SAPS-22, SAPS-24 notes
+- [x] Test strategy: approval route scenario
+- [x] Developer Guide: how to set a route and approve per level
