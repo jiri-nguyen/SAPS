@@ -1,4 +1,4 @@
-import { act, render, renderHook, screen } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -331,7 +331,8 @@ describe("App", () => {
     window.history.replaceState(null, "", `/?keep=1&signIn=${reason}#/`);
     renderApp(fakeApi());
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
-    expect(window.location.search).toBe("?keep=1"); // a reload does not show it again
+    // The URL is cleaned in an effect after the alert renders; wait for it (a reload does not show it again).
+    await waitFor(() => expect(window.location.search).toBe("?keep=1"));
     expect(window.location.hash).toBe("#/");
     window.history.replaceState(null, "", "/");
   });
