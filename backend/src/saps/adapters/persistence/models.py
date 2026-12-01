@@ -14,6 +14,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
@@ -209,7 +210,7 @@ class Invoice(AuditMixin, Base):
     )  # why it waits for the manager (DEC-075)
     # SAPS-55 (DEC-079): the route copied when the invoice entered approval (null = default route) and
     # the level waiting for a decision (null when the invoice does not wait).
-    approval_route: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    approval_route: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
     approval_level: Mapped[int | None] = mapped_column(SmallInteger)
     file_name: Mapped[str] = mapped_column(String(255))
     file_content_type: Mapped[str] = mapped_column(String(100))
@@ -309,6 +310,12 @@ class ApprovalRouteApprover(AuditMixin, Base):
     __tablename__ = "approval_route_approver"
     __table_args__ = (
         UniqueConstraint("tenant_id", "invoice_type", "user_id", name="uq_approval_route_approver_user"),
+        ForeignKeyConstraint(
+            ["tenant_id", "invoice_type"],
+            ["approval_route.tenant_id", "approval_route.invoice_type"],
+            name="fk_approval_route_approver_route",
+            ondelete="CASCADE",
+        ),
         CheckConstraint("level_number BETWEEN 1 AND 5", name="ck_approval_route_approver_level"),
     )
 
