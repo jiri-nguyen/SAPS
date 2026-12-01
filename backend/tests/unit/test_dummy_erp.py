@@ -84,10 +84,10 @@ def _pir(
 def test_the_demo_fixtures_are_valid() -> None:  # like SAPS-18 TS-04: broken demo data fails in CI
     adapter = DummyErpAdapter(FIXTURES)
     assert [adapter.purchase_order_count(code) for code in ("vn", "sg", "my")] == [
-        25,
-        25,
-        25,
-    ]  # SAPS-42 Q4, SAPS-51 adds DS-21 to DS-25
+        26,
+        26,
+        26,
+    ]  # SAPS-42 Q4, SAPS-51 adds DS-21 to DS-25, SAPS-55 adds DS-31
 
 
 async def test_reads_orders_and_receipts_by_po_number() -> None:
