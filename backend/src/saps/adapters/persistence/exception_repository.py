@@ -11,6 +11,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
+from saps.adapters.persistence.approval_route_repository import route_snapshot_json
 from saps.adapters.persistence.models import (
     Approval,
     Invoice,
@@ -22,6 +23,7 @@ from saps.adapters.persistence.models import (
 )
 from saps.adapters.persistence.notification_repository import SqlNotifications
 from saps.domain.acceptance import FingerprintLine, fingerprint
+from saps.domain.approval_routes import RouteSnapshot
 from saps.domain.duplicates import normalize_invoice_number
 from saps.domain.exception_handling import InvoiceChange, InvoiceData, LineData, change_details
 from saps.domain.invoices import ApprovalDecision, ApprovalReason, ExceptionStatus, InvoiceStatus, MatchStatus
@@ -49,6 +51,12 @@ class SqlExceptionRepository(SqlNotifications):
         company = (
             await self._session.execute(select(Tenant.code, Tenant.time_zone).where(Tenant.id == tenant_id))
         ).one_or_none()
+        decided = {
+            row.decided_by: row.level
+            for row in (
+                await self._session.execute(select(Approval).where(Approval.invoice_id == invoice.id))
+            ).scalars()
+        }
         return InvoiceForHandling(
             id=invoice.id,
             tenant_id=invoice.tenant_id,
@@ -92,6 +100,11 @@ class SqlExceptionRepository(SqlNotifications):
             invoice_type=invoice.invoice_type,
             company_code=company.code if company else "",
             time_zone=company.time_zone if company else "UTC",
+            approval_snapshot=RouteSnapshot.from_json(invoice.approval_route)
+            if invoice.approval_route
+            else None,
+            approval_level=invoice.approval_level,
+            decided_levels=decided,
         )
 
     async def current_approval_threshold(self, tenant_id: UUID) -> Decimal:
@@ -189,13 +202,19 @@ class SqlExceptionRepository(SqlNotifications):
     ) -> None:
         """SAPS-50 BR-04: resolve the open exceptions with fingerprints and go on at once, no re-run."""
         await self._accept_open(invoice, user_id=user_id, actor=actor, now=now)
+        entering = status is InvoiceStatus.PENDING_APPROVAL
         await self._update_invoice(
             invoice.id,
             actor,
             status=status,
-            requires_approval=status is InvoiceStatus.PENDING_APPROVAL,
+            requires_approval=entering,
             approval_threshold_applied=threshold,
             approval_reasons=[r.value for r in reasons] or None,
+            # SAPS-55 BR-04, DEC-079: the invoice copies its approval route when it enters approval
+            approval_route=await route_snapshot_json(self._session, invoice.tenant_id, invoice.invoice_type)
+            if entering
+            else None,
+            approval_level=1 if entering else None,
             assigned_to=None,
         )
         details = {
@@ -220,6 +239,10 @@ class SqlExceptionRepository(SqlNotifications):
         comment: str | None,
         *,
         status: InvoiceStatus,
+        level: int,
+        level_count: int,
+        next_level: int | None,
+        as_fallback: bool,
         user_id: UUID,
         actor: str,
         now: datetime,
@@ -232,16 +255,25 @@ class SqlExceptionRepository(SqlNotifications):
                 decision=decision,
                 comment=comment,
                 decided_at=now,
+                level=level,
+                as_fallback=as_fallback,
                 created_by=actor,
                 updated_by=actor,
             )
         )
-        values: dict[str, Any] = {"status": status}
+        # An approval below the last level keeps the invoice in Pending approval at the next level (BR-06)
+        values: dict[str, Any] = {"status": status, "approval_level": next_level}
         if decision is ApprovalDecision.REJECTED:
             values["rejected_reason"] = comment
         await self._update_invoice(invoice.id, actor, **values)
         action = APPROVE_ACTION if decision is ApprovalDecision.APPROVED else REJECT_ACTION
-        details = {"decision": decision.value, "comment": comment}
+        details = {
+            "decision": decision.value,
+            "comment": comment,
+            "level": level,
+            "levelCount": level_count,
+            "asFallback": as_fallback,
+        }
         self._add_event(invoice, status, action, actor, now, details)
         await self._session.flush()
 

@@ -13,6 +13,11 @@ from saps.domain.users import Role
 class NotificationPort(Protocol):
     async def active_user_ids(self, tenant_id: UUID, role: Role) -> list[UUID]: ...
 
+    async def approval_recipients(self, tenant_id: UUID, invoice_id: UUID, level: int) -> list[UUID]:
+        """Who is asked to decide `level` of the invoice's route: its active named approvers; the Accounting
+        Managers on the default route or when no named approver can sign in (SAPS-55 BR-08, BR-09)."""
+        ...
+
     async def add_notifications(
         self,
         tenant_id: UUID,

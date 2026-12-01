@@ -10,6 +10,7 @@ from uuid import UUID
 from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import selectinload
 
+from saps.adapters.persistence.approval_route_repository import route_snapshot_json
 from saps.adapters.persistence.models import (
     Invoice,
     InvoiceEvent,
@@ -216,6 +217,12 @@ class SqlMatchingRepository(SqlNotifications):
             "approval_threshold_applied": update_.rules.approval_threshold,
             "updated_by": actor,
         }
+        # SAPS-55 BR-04, DEC-079: the invoice copies its approval route when it enters Pending approval
+        entering = update_.status is InvoiceStatus.PENDING_APPROVAL
+        values["approval_route"] = (
+            await route_snapshot_json(session, invoice.tenant_id, update_.invoice_type) if entering else None
+        )
+        values["approval_level"] = 1 if entering else None
         if update_.status is not InvoiceStatus.EXCEPTION:
             values["assigned_to"] = None  # SAPS-20 BR-09: the claim ends when the invoice leaves Exception
         await session.execute(update(Invoice).where(Invoice.id == invoice.id).values(**values))

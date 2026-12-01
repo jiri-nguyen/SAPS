@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Select, or_, select, tuple_
+from sqlalchemy import ColumnElement, Select, and_, or_, select, text, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
@@ -19,9 +19,12 @@ from saps.adapters.persistence.models import (
     Tenant,
     UserAccount,
 )
+from saps.domain.approval_routes import RouteSnapshot
 from saps.domain.invoices import ExceptionStatus, InvoiceStatus
 from saps.domain.mail_intake import IntakeChannel
 from saps.ports.invoices import (
+    ApprovalLevelView,
+    ApprovalRouteView,
     ApprovalView,
     DuplicateIdempotencyKeyError,
     InvalidPageTokenError,
@@ -177,16 +180,21 @@ class SqlInvoiceRepository:
             )
             if invoice is None:
                 return None
-            approval = await session.scalar(
-                select(Approval)
-                .where(Approval.invoice_id == invoice.id)
-                .order_by(Approval.decided_at.desc())
-                .limit(1)
+            approvals = list(
+                (
+                    await session.execute(
+                        select(Approval)
+                        .where(Approval.invoice_id == invoice.id)
+                        .order_by(Approval.decided_at)
+                    )
+                ).scalars()
             )
+            approval = approvals[-1] if approvals else None
             mail = (
                 await session.get(InboundMail, invoice.inbound_mail_id) if invoice.inbound_mail_id else None
             )
-            user_ids = {invoice.uploaded_by, invoice.assigned_to, approval.decided_by if approval else None}
+            snapshot = RouteSnapshot.from_json(invoice.approval_route) if invoice.approval_route else None
+            user_ids = {invoice.uploaded_by, invoice.assigned_to} | {a.decided_by for a in approvals}
             user_ids |= {e.resolved_by for e in invoice.exceptions}
             rows = await session.execute(
                 select(UserAccount.id, UserAccount.display_name).where(
@@ -200,6 +208,34 @@ class SqlInvoiceRepository:
 
         def ref(user_id: UUID | None) -> UserRef | None:
             return user(user_id) if user_id is not None else None
+
+        def decision_view(row: Approval) -> ApprovalView:
+            return ApprovalView(
+                row.id,
+                row.decision,
+                row.comment,
+                user(row.decided_by),
+                row.decided_at,
+                row.level,
+                row.as_fallback,
+            )
+
+        decisions = {a.level: decision_view(a) for a in approvals}
+        route: ApprovalRouteView | None = None
+        if invoice.approval_level is not None or approvals:  # SAPS-55 BR-10; null snapshot = default route
+            levels = (
+                tuple(
+                    ApprovalLevelView(
+                        lvl.number,
+                        tuple(UserRef(a.user_id, a.name) for a in lvl.approvers),
+                        decisions.get(lvl.number),
+                    )
+                    for lvl in snapshot.levels
+                )
+                if snapshot
+                else (ApprovalLevelView(1, (), decisions.get(1)),)
+            )
+            route = ApprovalRouteView(snapshot is None, invoice.approval_level, levels)
 
         return InvoiceView(
             id=invoice.id,
@@ -265,17 +301,11 @@ class SqlInvoiceRepository:
                 )
                 for e in sorted(invoice.exceptions, key=lambda e: e.created_at)
             ],
-            approval=(
-                ApprovalView(
-                    approval.id,
-                    approval.decision,
-                    approval.comment,
-                    user(approval.decided_by),
-                    approval.decided_at,
-                )
-                if approval
-                else None
-            ),
+            approval=decision_view(approval) if approval else None,
+            approval_route=route,
+            approval_snapshot=snapshot,
+            approval_level=invoice.approval_level,
+            decided_levels={a.decided_by: a.level for a in approvals},
             created_at=invoice.created_at,
             updated_at=invoice.updated_at,
         )
@@ -292,6 +322,8 @@ class SqlInvoiceRepository:
             query = query.where(Invoice.assigned_to.is_(None))
         elif flt.assignee == "me":
             query = query.where(Invoice.assigned_to == flt.user_id)
+        if flt.approver == "me":
+            query = query.where(_waits_for(flt.user_id, flt.approver_is_manager))
         query = _search_filters(query, flt)
         if page_token is not None:
             after = decode_token(page_token)
@@ -390,3 +422,17 @@ class SqlInvoiceRepository:
             select(UserAccount.id, UserAccount.display_name).where(UserAccount.id.in_(ids))
         )
         return {user_id: name for user_id, name in rows}
+
+
+def _waits_for(user_id: UUID | None, is_manager: bool) -> ColumnElement[bool]:
+    """SAPS-55 BR-08: the invoice waits at a level where the user is a named approver; for an Accounting
+    Manager also on the default route (no snapshot), where every manager is an approver."""
+    named = text(
+        "EXISTS (SELECT 1 FROM jsonb_array_elements(invoice.approval_route) AS lvl, "
+        "jsonb_array_elements(lvl -> 'approvers') AS approver "
+        "WHERE (lvl ->> 'level')::int = invoice.approval_level AND approver ->> 'id' = :approver_id)"
+    ).bindparams(approver_id=str(user_id))
+    waiting = Invoice.approval_level.is_not(None)
+    if is_manager:
+        return and_(waiting, or_(Invoice.approval_route.is_(None), named))
+    return and_(waiting, Invoice.approval_route.is_not(None), named)

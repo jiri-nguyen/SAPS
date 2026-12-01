@@ -1,12 +1,13 @@
 """Invoice persistence ports: upload (SAPS-17) and the invoice read model of `getInvoice`."""
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
 
+from saps.domain.approval_routes import RouteSnapshot
 from saps.domain.invoices import (
     ApprovalDecision,
     ExceptionCode,
@@ -71,6 +72,25 @@ class ApprovalView:
     comment: str | None
     decided_by: UserRef
     decided_at: datetime
+    level: int = 1
+    as_fallback: bool = False
+
+
+@dataclass(frozen=True)
+class ApprovalLevelView:
+    level: int
+    approvers: tuple[UserRef, ...]
+    """Named approvers; empty on the default route (any Accounting Manager)."""
+    decision: ApprovalView | None
+
+
+@dataclass(frozen=True)
+class ApprovalRouteView:
+    """The route an invoice follows with the decision per level (SAPS-55 BR-10)."""
+
+    default_route: bool
+    current_level: int | None
+    levels: tuple[ApprovalLevelView, ...]
 
 
 @dataclass(frozen=True)
@@ -112,6 +132,10 @@ class InvoiceView:
     erp_document_number: str | None = None
     posted_at: datetime | None = None
     approval_reasons: tuple[str, ...] | None = None
+    approval_route: ApprovalRouteView | None = None
+    approval_snapshot: RouteSnapshot | None = None
+    approval_level: int | None = None
+    decided_levels: Mapping[UUID, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -174,7 +198,9 @@ class InvoiceFilter:
     statuses: Sequence[InvoiceStatus] = ()
     invoice_type: InvoiceType | None = None
     assignee: str | None = None  # "me" or "unassigned"
-    user_id: UUID | None = None  # the caller, for assignee "me"
+    user_id: UUID | None = None  # the caller, for assignee "me" and approver "me"
+    approver: str | None = None  # "me": waits at a level the caller decides (SAPS-55 BR-08)
+    approver_is_manager: bool = False  # on the default route every Accounting Manager is an approver
     # The search of SAPS-46: every field optional, combined with AND.
     vendor: str | None = None  # part of the vendor name or code, ignoring case
     invoice_number: str | None = None  # already normalized (DEC-042); part of `invoice_number_normalized`
