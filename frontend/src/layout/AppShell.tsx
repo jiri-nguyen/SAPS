@@ -1,5 +1,6 @@
 import { type ReactNode, useMemo, useState } from "react";
 
+import { type ApprovalRoutesApi, createApprovalRoutesApi } from "../api/approvalRoutes";
 import { type CalendarApi, createCalendarApi } from "../api/calendar";
 import { type ExceptionApi, createExceptionApi } from "../api/exceptions";
 import { type InvoiceApi, createInvoiceApi } from "../api/invoices";
@@ -15,6 +16,7 @@ import { StatusQueuePage } from "../invoices/StatusQueuePage";
 import { UploadPage } from "../invoices/UploadPage";
 import { NotificationBell } from "../notifications/NotificationBell";
 import { href, useRoute } from "../routing";
+import { ApprovalRoutesPage } from "../settings/ApprovalRoutesPage";
 import { MatchingSettingsPage } from "../settings/MatchingSettingsPage";
 import { ProcessingCalendarPage } from "../settings/ProcessingCalendarPage";
 import { CalendarBanner } from "./CalendarBanner";
@@ -27,6 +29,7 @@ export function AppShell({
   settingsApi,
   notificationApi,
   calendarApi,
+  approvalRoutesApi,
 }: {
   user: UserAccount;
   footer?: ReactNode;
@@ -35,6 +38,7 @@ export function AppShell({
   settingsApi?: SettingsApi;
   notificationApi?: NotificationApi;
   calendarApi?: CalendarApi;
+  approvalRoutesApi?: ApprovalRoutesApi;
 }) {
   const { signOut } = useSession();
   const invoices = useMemo(() => invoiceApi ?? createInvoiceApi(), [invoiceApi]);
@@ -42,6 +46,7 @@ export function AppShell({
   const settings = useMemo(() => settingsApi ?? createSettingsApi(), [settingsApi]);
   const notifications = useMemo(() => notificationApi ?? createNotificationApi(), [notificationApi]);
   const calendar = useMemo(() => calendarApi ?? createCalendarApi(), [calendarApi]);
+  const routes = useMemo(() => approvalRoutesApi ?? createApprovalRoutesApi(), [approvalRoutesApi]);
   const [calendarVersion, setCalendarVersion] = useState(0); // the banner reads the calendar again after a change
   const menu = MENU_BY_ROLE[user.role];
   const route = useRoute();
@@ -79,11 +84,14 @@ export function AppShell({
         status="PENDING_APPROVAL"
         queue="approvals"
         label="Approval queue"
-        emptyText="No invoices wait for approval."
+        emptyText="No invoices wait for your approval."
+        approver="me"
       />
     );
   } else if (current.id === "processing-calendar") {
     page = <ProcessingCalendarPage api={calendar} onChanged={() => setCalendarVersion((n) => n + 1)} />;
+  } else if (current.id === "approval-routes") {
+    page = <ApprovalRoutesPage api={routes} />;
   } else {
     page = <MatchingSettingsPage api={settings} />;
   }

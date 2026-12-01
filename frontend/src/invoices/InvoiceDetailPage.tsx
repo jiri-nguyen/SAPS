@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import type {
   AccountingValues,
   ExceptionApi,
+  Invoice,
   InvoiceEvent,
   InvoiceUpdate,
   Versioned,
@@ -21,6 +22,20 @@ import {
   timestamp,
 } from "./format";
 import { InvoiceEditForm } from "./InvoiceEditForm";
+
+type ApprovalRoute = NonNullable<Invoice["approvalRoute"]>;
+
+/** The banner of an invoice that waits for approval: the level, and who decides it (SAPS-55 BR-10). */
+function waitingText(canDecide: boolean, route: ApprovalRoute | null): string {
+  const level = route?.currentLevel;
+  if (!route || !level) return "This invoice waits for approval.";
+  const where = route.levels.length > 1 ? ` at level ${level} of ${route.levels.length}` : "";
+  if (canDecide) return `This invoice waits for your decision${where}.`;
+  const approvers = route.levels.find((item) => item.level === level)?.approvers ?? [];
+  const who =
+    approvers.length > 0 ? approvers.map((a) => a.displayName).join(" or ") : "an Accounting Manager";
+  return `This invoice waits for approval by ${who}${where}.`;
+}
 
 type Mode = "view" | "edit" | "reject";
 
@@ -117,6 +132,9 @@ export function InvoiceDetailPage({
   const inException = invoice.status === "EXCEPTION";
   const manager = user.role === "ACCOUNTING_MANAGER";
   const waiting = invoice.status === "PENDING_APPROVAL"; // SAPS-22
+  const route = invoice.approvalRoute ?? null; // SAPS-55
+  const level = route?.currentLevel ?? null;
+  const canDecide = waiting && level !== null && invoice.canDecideApproval === true; // BR-06, BR-07
   const posting = invoice.status === "POSTING"; // SAPS-49
   const held = invoice.status === "ON_HOLD"; // SAPS-52
   const openCodes = invoice.exceptions.filter((e) => e.status === "OPEN").map((e) => e.code);
@@ -160,9 +178,14 @@ export function InvoiceDetailPage({
     );
   const approve = () =>
     void run(
-      () => api.decide(invoiceId, "APPROVED"),
-      (result) =>
-        result ? `Approved. The invoice is ${STATUS_LABEL[result.invoice.status].toLowerCase()}.` : null,
+      () => api.decide(invoiceId, "APPROVED", level ?? 1),
+      (result) => {
+        if (!result) return null;
+        const next = result.invoice.approvalRoute?.currentLevel;
+        return result.invoice.status === "PENDING_APPROVAL" && next
+          ? `Approved at level ${level}. The invoice now waits at level ${next}.`
+          : `Approved. The invoice is ${STATUS_LABEL[result.invoice.status].toLowerCase()}.`;
+      },
     );
   const accept = () =>
     void run(
@@ -199,7 +222,9 @@ export function InvoiceDetailPage({
     void run(
       // A manager rejects through the approval, a member in exception handling (SAPS-22 BR-05, SAPS-20 BR-08).
       () =>
-        waiting ? api.decide(invoiceId, "REJECTED", reason.trim()) : api.reject(invoiceId, reason.trim()),
+        waiting
+          ? api.decide(invoiceId, "REJECTED", level ?? 1, reason.trim())
+          : api.reject(invoiceId, reason.trim()),
       () => "The invoice was rejected.",
     );
   }
@@ -227,9 +252,7 @@ export function InvoiceDetailPage({
       )}
       {waiting && (
         <p className="banner info" role="status">
-          {manager
-            ? "This invoice waits for your decision."
-            : "This invoice waits for approval by an Accounting Manager."}
+          {waitingText(canDecide, route)}
           {reasons.length > 0 && ` Reason: ${reasons.join("; ")}.`}
         </p>
       )}
@@ -285,7 +308,7 @@ export function InvoiceDetailPage({
         </div>
       )}
 
-      {waiting && manager && mode === "view" && (
+      {canDecide && mode === "view" && (
         <div className="actions" aria-label="Approval">
           <button type="button" className="primary" disabled={busy} onClick={approve}>
             Approve
@@ -394,7 +417,30 @@ export function InvoiceDetailPage({
                 </dd>
               </>
             )}
-            {invoice.approval != null && (
+            {route != null && (
+              <>
+                <dt>Approval route</dt>
+                <dd>
+                  <ol className="route-levels" aria-label="Approval route">
+                    {route.levels.map((item) => (
+                      <li key={item.level} className={item.level === level ? "current" : undefined}>
+                        Level {item.level}:{" "}
+                        {item.approvers.length > 0
+                          ? item.approvers.map((a) => a.displayName).join(", ")
+                          : "any Accounting Manager"}
+                        {" — "}
+                        {item.decision != null
+                          ? `${item.decision.decision === "APPROVED" ? "approved" : "rejected"} by ${item.decision.decidedBy.displayName}${item.decision.asFallback ? " (as fallback)" : ""} on ${timestamp(item.decision.decidedAt)}${item.decision.comment ? `: ${item.decision.comment}` : ""}`
+                          : item.level === level
+                            ? "waiting"
+                            : "—"}
+                      </li>
+                    ))}
+                  </ol>
+                </dd>
+              </>
+            )}
+            {route == null && invoice.approval != null && (
               <>
                 <dt>Approval</dt>
                 <dd>

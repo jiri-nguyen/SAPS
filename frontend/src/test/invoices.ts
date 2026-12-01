@@ -82,6 +82,8 @@ export function invoiceFixture(overrides: Partial<Invoice> = {}): Invoice {
       },
     ],
     approval: null,
+    approvalRoute: null,
+    canDecideApproval: false,
     createdAt: "2026-12-15T09:00:00Z",
     updatedAt: "2026-12-15T09:00:00Z",
     ...overrides,

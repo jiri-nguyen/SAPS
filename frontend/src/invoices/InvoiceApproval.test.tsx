@@ -26,8 +26,45 @@ function waitingInvoice(overrides: Partial<Invoice> = {}): Invoice {
         resolvedAt: "2026-12-15T09:30:00Z",
       },
     ],
+    // SAPS-55: no route was set, so the invoice follows the default route; a manager may decide it
+    approvalRoute: {
+      defaultRoute: true,
+      currentLevel: 1,
+      levels: [{ level: 1, approvers: [], decision: null }],
+    },
+    canDecideApproval: true,
     ...overrides,
   });
+}
+
+type Route = NonNullable<Invoice["approvalRoute"]>;
+const person = (id: string, displayName: string) => ({ id, displayName });
+const decision = (level: number, by: string, asFallback = false) => ({
+  id: `a${level}`,
+  decision: "APPROVED" as const,
+  comment: level === 1 ? "OK 1" : null,
+  decidedBy: person(`u-${by}`, by),
+  decidedAt: "2026-12-16T10:00:00Z",
+  level,
+  asFallback,
+});
+
+/** The example of the Product Owner: member1 or member2, then member3, then manager1 (SAPS-55). */
+function threeLevels(current: number | null, decided: number[] = []): Route {
+  const approvers = [
+    [person("u1", "Member 1"), person("u2", "Member 2")],
+    [person("u3", "Member 3")],
+    [person("u4", "Manager 1")],
+  ];
+  return {
+    defaultRoute: false,
+    currentLevel: current,
+    levels: approvers.map((list, i) => ({
+      level: i + 1,
+      approvers: list,
+      decision: decided.includes(i + 1) ? decision(i + 1, list[0]?.displayName ?? "") : null,
+    })),
+  };
 }
 
 function render_(api: ExceptionApi, user = MANAGER, queue: "approvals" | "exceptions" = "approvals") {
@@ -40,7 +77,7 @@ const problem = (status: number, detail: string) =>
 describe("approval on the invoice page (SAPS-22)", () => {
   it("shows the manager what was accepted as is, and who accepted it", async () => {
     render_(fakeExceptionApi({ getVersioned: vi.fn().mockResolvedValue(versioned(waitingInvoice())) }));
-    expect(await screen.findByText("This invoice waits for your decision.")).toBeInTheDocument();
+    expect(await screen.findByText("This invoice waits for your decision.")).toBeInTheDocument(); // one level: no "level 1 of 1"
     expect(screen.getByText(/Non-PO invoice: manual review is required/)).toBeInTheDocument();
     expect(screen.getByText(/resolved by Accounting Member 1 on 2026-12-15 09:30 UTC/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "← Approval queue" })).toHaveAttribute("href", "#/approvals");
@@ -56,7 +93,7 @@ describe("approval on the invoice page (SAPS-22)", () => {
       fakeExceptionApi({ getVersioned: vi.fn().mockResolvedValue(versioned(waitingInvoice())), decide }),
     );
     await userEvent.setup().click(await screen.findByRole("button", { name: "Approve" }));
-    expect(decide).toHaveBeenCalledWith("inv-12", "APPROVED");
+    expect(decide).toHaveBeenCalledWith("inv-12", "APPROVED", 1);
     expect(await screen.findByText("Approved. The invoice is posting.")).toBeInTheDocument();
   });
 
@@ -72,7 +109,7 @@ describe("approval on the invoice page (SAPS-22)", () => {
     expect(decide).not.toHaveBeenCalled();
     await user.type(screen.getByRole("textbox", { name: "Reason" }), "  Price is not agreed. ");
     await user.click(screen.getByRole("button", { name: "Reject invoice" }));
-    expect(decide).toHaveBeenCalledWith("inv-12", "REJECTED", "Price is not agreed.");
+    expect(decide).toHaveBeenCalledWith("inv-12", "REJECTED", 1, "Price is not agreed.");
     expect(await screen.findByText("The invoice was rejected.")).toBeInTheDocument();
   });
 
@@ -93,7 +130,9 @@ describe("approval on the invoice page (SAPS-22)", () => {
 
   it("shows a member that the invoice waits for a manager, with no decision buttons", async () => {
     render_(
-      fakeExceptionApi({ getVersioned: vi.fn().mockResolvedValue(versioned(waitingInvoice())) }),
+      fakeExceptionApi({
+        getVersioned: vi.fn().mockResolvedValue(versioned(waitingInvoice({ canDecideApproval: false }))),
+      }),
       MEMBER,
       "exceptions",
     );
@@ -106,6 +145,7 @@ describe("approval on the invoice page (SAPS-22)", () => {
 
   it("shows the decision that was made, with its comment", async () => {
     const decided = waitingInvoice({
+      approvalRoute: null, // an invoice decided before SAPS-55 has no route
       status: "REJECTED",
       approval: {
         id: "a1",
@@ -122,6 +162,7 @@ describe("approval on the invoice page (SAPS-22)", () => {
       ),
     ).toBeInTheDocument();
     const approved = waitingInvoice({
+      approvalRoute: null,
       status: "PENDING_REVIEW",
       approval: {
         id: "a2",
@@ -135,5 +176,61 @@ describe("approval on the invoice page (SAPS-22)", () => {
     expect(
       await screen.findByText(/Approved by Accounting Manager 1 on 2026-12-15 10:00 UTC$/),
     ).toBeInTheDocument();
+  });
+
+  it("shows the levels, who decides each and what was decided (SAPS-55 BR-10)", async () => {
+    const invoice = waitingInvoice({ approvalRoute: threeLevels(2, [1]), canDecideApproval: false });
+    render_(fakeExceptionApi({ getVersioned: vi.fn().mockResolvedValue(versioned(invoice)) }), MANAGER);
+    expect(
+      await screen.findByText("This invoice waits for approval by Member 3 at level 2 of 3."),
+    ).toBeInTheDocument();
+    const levels = screen.getByRole("list", { name: "Approval route" });
+    expect(levels).toHaveTextContent(
+      /Level 1: Member 1, Member 2 — approved by Member 1 on 2026-12-16 10:00 UTC: OK 1/,
+    );
+    expect(levels).toHaveTextContent(/Level 2: Member 3 — waiting/);
+    expect(levels).toHaveTextContent(/Level 3: Manager 1 — —/);
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument(); // not for this user now
+  });
+
+  it("lets a named member decide their level and sends that level", async () => {
+    const decide = vi
+      .fn()
+      .mockResolvedValue(
+        versioned(waitingInvoice({ approvalRoute: threeLevels(2, [1]), canDecideApproval: false })),
+      );
+    const invoice = waitingInvoice({ approvalRoute: threeLevels(1) });
+    render_(
+      fakeExceptionApi({ getVersioned: vi.fn().mockResolvedValue(versioned(invoice)), decide }),
+      MEMBER,
+    );
+    expect(
+      await screen.findByText("This invoice waits for your decision at level 1 of 3."),
+    ).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Approve" }));
+    expect(decide).toHaveBeenCalledWith("inv-12", "APPROVED", 1);
+    expect(
+      await screen.findByText("Approved at level 1. The invoice now waits at level 2."),
+    ).toBeInTheDocument();
+  });
+
+  it("marks a decision of a manager who is not named as a fallback", async () => {
+    const route = threeLevels(2, [1]);
+    const first = route.levels[0];
+    if (first) first.decision = decision(1, "Manager 2", true);
+    const invoice = waitingInvoice({ approvalRoute: route, canDecideApproval: false });
+    render_(fakeExceptionApi({ getVersioned: vi.fn().mockResolvedValue(versioned(invoice)) }));
+    expect(await screen.findByText(/approved by Manager 2 \(as fallback\)/)).toBeInTheDocument();
+  });
+
+  it("rejects at the current level", async () => {
+    const decide = vi.fn().mockResolvedValue(versioned(invoiceFixture({ status: "REJECTED" })));
+    const invoice = waitingInvoice({ approvalRoute: threeLevels(2, [1]) });
+    render_(fakeExceptionApi({ getVersioned: vi.fn().mockResolvedValue(versioned(invoice)), decide }));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Reject" }));
+    await user.type(screen.getByRole("textbox", { name: "Reason" }), "No.");
+    await user.click(screen.getByRole("button", { name: "Reject invoice" }));
+    expect(decide).toHaveBeenCalledWith("inv-12", "REJECTED", 2, "No.");
   });
 });
