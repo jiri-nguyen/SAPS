@@ -121,8 +121,8 @@ export interface paths {
         };
         /**
          * List invoices
-         * @description Newest upload first. The exception queue (DEC-016) is `status=EXCEPTION`; approvals waiting for the
-         *     Accounting Manager are `status=PENDING_APPROVAL`. The screen "All invoices" (SAPS-46, DEC-057) uses the
+         * @description Newest upload first. The exception queue (DEC-016) is `status=EXCEPTION`; the Approval queue is
+         *     `status=PENDING_APPROVAL&approver=me` (SAPS-55 BR-08). The screen "All invoices" (SAPS-46, DEC-057) uses the
          *     other filters; all filters are combined with AND. Text filters match part of the value: `vendor` the vendor
          *     name or code ignoring case; `invoiceNumber` the number ignoring case, spaces and `-` `.` `/` (DEC-042).
          *     `poNumber` matches any line exactly. Ranges include both ends. `uploadedFrom` / `uploadedTo` are days in the
@@ -246,9 +246,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Approve or reject an invoice above the approval threshold
-         * @description Allowed in status `PENDING_APPROVAL` (DEC-009). `APPROVED` → `POSTING` (posted to the ERP, DEC-063); `REJECTED` → `REJECTED`,
-         *     a final state (DEC-014). A comment is required when rejecting.
+         * Approve or reject an invoice at the current level of its approval route
+         * @description Allowed in status `PENDING_APPROVAL` at the current level of the invoice's approval route (SAPS-55, DEC-078).
+         *     `level` must be the current level (`approvalRoute.currentLevel`), else `409`; another decider of the level was
+         *     first, or the page is stale. The caller must be a named approver of the level, or any Accounting Manager
+         *     (fallback), and must not have decided another level of the invoice; else `403`.
+         *     `APPROVED` below the last level → the invoice stays `PENDING_APPROVAL` at the next level; at the last level →
+         *     `POSTING` (DEC-063). `REJECTED` at any level → `REJECTED`, a final state (DEC-014). A comment is required when
+         *     rejecting.
          */
         post: operations["decideInvoiceApproval"];
         delete?: never;
@@ -424,6 +429,75 @@ export interface paths {
          *     name the field (`rules[2].fromDay`); nothing is saved.
          */
         put: operations["updateProcessingCalendar"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/approval-routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approval routes of the caller's company
+         * @description Both routes (`NON_TRADE_PO`, `NON_PO`) and the approval threshold (read-only here; changed in the matching
+         *     settings). A route that was never set has `levels: null`: the default route, one level decided by any
+         *     Accounting Manager (DEC-079).
+         */
+        get: operations["getApprovalRoutes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/approval-routes/{invoiceType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `NON_TRADE_PO` or `NON_PO`; trade PO invoices are not approved (DEC-071), so `TRADE_PO` is a `404` */
+                invoiceType: components["schemas"]["InvoiceType"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the approval route of one invoice type
+         * @description Only the Accounting Manager (DEC-077). 1 – 5 levels in order; each level names at least one active user of the
+         *     company; a person at most once per route. A route that is not valid is a `422` whose `errors` name the field
+         *     (`levels[1].approverIds`); nothing is saved. Invoices already waiting for approval keep the route they entered
+         *     with (DEC-079); `waitingInvoices` counts them.
+         */
+        put: operations["updateApprovalRoute"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Users of the caller's company that can be named as approvers
+         * @description Active Accounting Members and Accounting Managers of the company that SAPS knows: seeded, or signed in at least
+         *     once (DEC-077). Users and roles are managed in Keycloak (DEC-054). Sorted by display name.
+         */
+        get: operations["listCompanyUsers"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -626,7 +700,12 @@ export interface components {
             postedAt?: string | null;
             lines: components["schemas"]["InvoiceLine"][];
             exceptions: components["schemas"]["InvoiceException"][];
+            /** @description The last approval decision (any level); the decisions per level are in `approvalRoute` */
             approval?: components["schemas"]["Approval"] | null;
+            /** @description The route the invoice follows (snapshot taken when it entered approval, DEC-079); null when it never needed approval */
+            approvalRoute?: components["schemas"]["InvoiceApprovalRoute"] | null;
+            /** @description True when the caller may approve or reject at the current level now (SAPS-55 BR-06, BR-07) */
+            canDecideApproval?: boolean;
             /** Format: date-time */
             readonly createdAt: string;
             /** Format: date-time */
@@ -695,6 +774,22 @@ export interface components {
             decidedBy: components["schemas"]["UserAccountRef"];
             /** Format: date-time */
             decidedAt: string;
+            /** @description Level of the approval route (1 for decisions before SAPS-55) */
+            level: number;
+            /** @description Decided by an Accounting Manager who is not named on the level (DEC-078) */
+            asFallback: boolean;
+        };
+        InvoiceApprovalRoute: {
+            /** @description One level decided by any Accounting Manager (no route set when the invoice entered approval) */
+            defaultRoute: boolean;
+            /** @description Level waiting for a decision; null when the invoice no longer waits */
+            currentLevel: number | null;
+            levels: {
+                level: number;
+                /** @description Named approvers; empty on the default route (any Accounting Manager) */
+                approvers: components["schemas"]["UserAccountRef"][];
+                decision: components["schemas"]["Approval"] | null;
+            }[];
         };
         /** @description Corrections during exception handling. Fields not sent stay unchanged; `lines` replaces all lines. */
         InvoiceUpdate: {
@@ -724,6 +819,8 @@ export interface components {
         };
         ApprovalCreate: {
             decision: components["schemas"]["ApprovalDecision"];
+            /** @description The current level the caller decides (SAPS-55) */
+            level: number;
             /** @description Required when the decision is REJECTED (otherwise 422) */
             comment?: string;
         };
@@ -762,6 +859,44 @@ export interface components {
             readAt?: string | null;
             /** Format: date-time */
             createdAt: string;
+        };
+        CompanyUser: {
+            /** Format: uuid */
+            id: string;
+            displayName: string;
+            /** @enum {string} */
+            role: "ACCOUNTING_MEMBER" | "ACCOUNTING_MANAGER";
+            /** @description False when the user can no longer sign in (shown as "no access" on the route screen) */
+            active: boolean;
+        };
+        ApprovalRouteLevel: {
+            level: number;
+            approvers: components["schemas"]["CompanyUser"][];
+        };
+        ApprovalRoute: {
+            /** @enum {string} */
+            invoiceType: "NON_TRADE_PO" | "NON_PO";
+            /** @description 1 – 5 levels in order; null = default route (one level, any Accounting Manager) */
+            levels: components["schemas"]["ApprovalRouteLevel"][] | null;
+            /** Format: date-time */
+            readonly updatedAt: string | null;
+            /** @description Display name of the user who saved the route last (DEC-079) */
+            readonly updatedBy: string | null;
+        };
+        ApprovalRoutes: {
+            approvalThresholdUsd: components["schemas"]["Amount"];
+            routes: components["schemas"]["ApprovalRoute"][];
+        };
+        ApprovalRouteUpdate: {
+            /** @description Levels in order; the count (1 – 5) and the approvers are checked by the SAPS API (`422`) */
+            levels: {
+                approverIds: string[];
+            }[];
+        };
+        ApprovalRouteSaved: {
+            route: components["schemas"]["ApprovalRoute"];
+            /** @description Invoices of this type waiting for approval; they keep their previous route (DEC-079) */
+            waitingInvoices: number;
         };
         MatchingSettings: {
             priceToleranceUsd: components["schemas"]["UnitPrice"];
@@ -1135,6 +1270,11 @@ export interface operations {
                 invoiceType?: components["schemas"]["InvoiceType"];
                 /** @description `me` = claimed by the caller; `unassigned` = not claimed by anyone */
                 assignee?: "me" | "unassigned";
+                /**
+                 * @description `me` = waiting at a level where the caller is a named approver, or, for an Accounting Manager, on the
+                 *     default route (SAPS-55 BR-08). Combine with `status=PENDING_APPROVAL`.
+                 */
+                approver?: "me";
                 vendor?: string;
                 invoiceNumber?: string;
                 poNumber?: components["schemas"]["PoNumber"];
@@ -1706,6 +1846,94 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["UnprocessableEntity"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getApprovalRoutes: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Propagated to logs and to the SAPS Worker; generated if absent */
+                "X-Correlation-Id"?: components["parameters"]["CorrelationId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The routes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalRoutes"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateApprovalRoute: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Propagated to logs and to the SAPS Worker; generated if absent */
+                "X-Correlation-Id"?: components["parameters"]["CorrelationId"];
+            };
+            path: {
+                /** @description `NON_TRADE_PO` or `NON_PO`; trade PO invoices are not approved (DEC-071), so `TRADE_PO` is a `404` */
+                invoiceType: components["schemas"]["InvoiceType"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalRouteUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalRouteSaved"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listCompanyUsers: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Propagated to logs and to the SAPS Worker; generated if absent */
+                "X-Correlation-Id"?: components["parameters"]["CorrelationId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The users */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyUser"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             500: components["responses"]["InternalError"];
         };
     };
