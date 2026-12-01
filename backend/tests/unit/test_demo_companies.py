@@ -21,10 +21,9 @@ def test_the_demo_companies_are_valid() -> None:  # BR-01, BR-02, MTG-20270301-5
     for company in companies:
         assert company.mailbox_address == f"ap@{company.email_domain}"
         assert company.keycloak_group == f"/companies/{company.code}"
-        assert sorted(u.role.value for u in company.users) == [
-            "ACCOUNTING_MANAGER",
-            "ACCOUNTING_MEMBER",
-            "ACCOUNTING_MEMBER",
+        assert sorted(u.role.value for u in company.users) == [  # SAPS-55: 2 managers and 5 members
+            *["ACCOUNTING_MANAGER"] * 2,
+            *["ACCOUNTING_MEMBER"] * 5,
         ]
         assert all(u.username.endswith("@" + company.email_domain) for u in company.users)
 

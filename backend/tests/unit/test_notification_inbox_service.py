@@ -79,6 +79,9 @@ class MemoryPort:
     async def active_user_ids(self, tenant_id: UUID, role: Role) -> list[UUID]:
         return self.recipients
 
+    async def approval_recipients(self, tenant_id: UUID, invoice_id: UUID, level: int) -> list[UUID]:
+        return self.recipients
+
     async def add_notifications(
         self,
         tenant_id: UUID,

@@ -117,14 +117,12 @@ async def test_two_managers_deciding_at_once_one_wins(api: Api) -> None:  # EC-0
 # TS-04 -----------------------------------------------------------------------------------------------
 
 
-async def test_members_cannot_decide(api: Api) -> None:  # EC-03, DS-19
+async def test_members_cannot_decide_on_the_default_route(api: Api) -> None:  # SAPS-55 EC-02, DS-19
     invoice_id = await _waiting(api)
     for who in ("alice", "bob"):
         response = await api.decide(who, invoice_id, "APPROVED")
-        assert (
-            response.status_code == 403
-            and response.json()["detail"] == "Your role is not allowed for this operation."
-        )
+        assert response.status_code == 403
+        assert response.json()["detail"] == "You cannot decide this level of the invoice."
     assert (await api.get(invoice_id))["status"] == "PENDING_APPROVAL"
 
 
@@ -176,10 +174,22 @@ async def test_decisions_are_recorded_as_events(api: Api) -> None:  # BR-08
         "POSTING",
         "Manager",
     )
-    assert last["details"] == {"decision": "APPROVED", "comment": "OK."}
+    assert last["details"] == {  # SAPS-55: the level of the route
+        "decision": "APPROVED",
+        "comment": "OK.",
+        "level": 1,
+        "levelCount": 1,
+        "asFallback": False,
+    }
     last = (await api.request("alice", "GET", f"/v1/invoices/{rejected}/events")).json()["items"][-1]
     assert (last["action"], last["statusTo"], last["actor"]) == ("REJECT", "REJECTED", "Second Manager")
-    assert last["details"] == {"decision": "REJECTED", "comment": "Not ordered by us."}
+    assert last["details"] == {
+        "decision": "REJECTED",
+        "comment": "Not ordered by us.",
+        "level": 1,
+        "levelCount": 1,
+        "asFallback": False,
+    }
 
 
 async def test_ds08_a_member_accepts_ex2_and_the_manager_sees_it_before_approving(
