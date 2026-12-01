@@ -246,7 +246,9 @@ describe("App", () => {
       />,
     );
     expect(await screen.findByRole("heading", { name: "Approval queue" })).toBeInTheDocument();
-    expect(exceptionApi.list).toHaveBeenCalledWith({ status: ["PENDING_APPROVAL"], approver: "me" });
+    await waitFor(() =>
+      expect(exceptionApi.list).toHaveBeenCalledWith({ status: ["PENDING_APPROVAL"], approver: "me" }),
+    );
     window.location.hash = "";
   });
 

@@ -3,11 +3,11 @@ import { type FormEvent, useEffect, useState } from "react";
 import type {
   AccountingValues,
   ExceptionApi,
-  Invoice,
   InvoiceEvent,
   InvoiceUpdate,
   Versioned,
 } from "../api/exceptions";
+import type { Invoice } from "../api/invoices";
 import type { UserAccount } from "../api/session";
 import { canHandleExceptions } from "../auth/roles";
 import { href } from "../routing";

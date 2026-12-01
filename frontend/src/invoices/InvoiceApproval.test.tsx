@@ -153,6 +153,8 @@ describe("approval on the invoice page (SAPS-22)", () => {
         comment: "Price is not agreed.",
         decidedBy: { id: MANAGER.id, displayName: MANAGER.displayName },
         decidedAt: "2026-12-15T10:00:00Z",
+        level: 1,
+        asFallback: false,
       },
     });
     render_(fakeExceptionApi({ getVersioned: vi.fn().mockResolvedValue(versioned(decided)) }));
@@ -170,6 +172,8 @@ describe("approval on the invoice page (SAPS-22)", () => {
         comment: null,
         decidedBy: { id: MANAGER.id, displayName: "Accounting Manager 1" },
         decidedAt: "2026-12-15T10:00:00Z",
+        level: 1,
+        asFallback: false,
       },
     });
     render_(fakeExceptionApi({ getVersioned: vi.fn().mockResolvedValue(versioned(approved)) }));
