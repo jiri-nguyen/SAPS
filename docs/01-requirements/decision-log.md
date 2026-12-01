@@ -88,6 +88,9 @@ related: [MTG-20261114, MTG-20261121, MTG-20261128, MTG-20261205, MTG-20261208, 
 | [DEC-074](#dec-074) | 2027-03-01 | [CR] Human review of non-PO invoices with an accounting assignment | Scope | confirmed |
 | [DEC-075](#dec-075) | 2027-03-01 | Manager review of non-PO invoices above the threshold or delayed | Business | confirmed |
 | [DEC-076](#dec-076) | 2027-03-01 | No re-run after the review of a non-PO invoice | Business | confirmed |
+| [DEC-077](#dec-077) | 2027-03-01 | [CR] Approval routes with up to 5 levels per company | Scope | confirmed |
+| [DEC-078](#dec-078) | 2027-03-01 | How an invoice goes through its approval route | Business | confirmed |
+| [DEC-079](#dec-079) | 2027-03-01 | Approval route changes and the default route | Business | confirmed |
 
 ## 2. Decisions
 
@@ -1924,5 +1927,97 @@ the vendor or the invoice number during the review still re-runs the duplicate c
 keep the re-run of [DEC-063](#dec-063).
 
 **Rationale:** Stated by the Product Owner; nothing else is checked for non-PO invoices.
+
+**Consequences & follow-ups:** None.
+
+### DEC-077
+**[CR] Approval routes with up to 5 levels per company**
+
+| Field | Value |
+|---|---|
+| Date | 2027-03-01 |
+| Category | Scope |
+| Status | confirmed |
+| Decided by | Product Owner (Customer), on a proposal by the Solution Architect (our company) |
+| Source | [MTG-20270301-15](meetings/2027-03-01-approval-routes.md) D1, R1, R2, R4, R5, Q1 – Q4, Q6, Q9, Q13, Q16 |
+| Impacts | [SCP-IN-24](scope.md), [SCP-IN-06](scope.md); [SAPS-55](https://linear.app/jiringuyen/issue/SAPS-55); [SAPS-22](../03-features/SAPS-22-invoice-approval.md) §2.3 |
+| Supersedes / Superseded by | Changes [DEC-009](#dec-009) (one approval by an Accounting Manager) |
+
+**Context:** An invoice that needs approval ([DEC-071](#dec-071), [DEC-075](#dec-075)) is decided once, by any Accounting Manager. The
+Product Owner wants several approval levels, set per company.
+
+**Decision:**
+- Each company has two approval routes: **Non-trade PO** and **Non-PO**. Trade PO invoices are not approved ([DEC-071](#dec-071)).
+- Which invoices enter a route does not change: a non-trade PO invoice above the approval threshold; a non-PO invoice above the
+  threshold, more than 3 months old, or both. A non-PO invoice goes through its route once.
+- A route has 1 – 5 approval levels. Every level applies to every invoice of the route (no amount bands).
+- The Accounting Manager sets the routes of their own company on one screen ("Approval route"): the number of levels and the
+  approvers of each level. Approvers are Accounting Members or Accounting Managers of the company, the Accounting Manager
+  themselves included. No rule fixes who is at the last level.
+- Approvers are chosen from the users SAPS knows: seeded, or signed in at least once. Users and roles stay in Keycloak
+  ([DEC-054](#dec-054)).
+- The approval threshold stays one company setting ([DEC-015](#dec-015)); the Approval route screen shows it.
+
+**Rationale:** Stated by the Product Owner (number of levels, approvers per level, at most 5 levels); the routes per invoice
+type and the rest proposed by the Solution Architect and accepted.
+
+**Consequences & follow-ups:** Accounting Members can now decide an approval at their level. New Linear issue SAPS-55 and
+its feature spec.
+
+### DEC-078
+**How an invoice goes through its approval route**
+
+| Field | Value |
+|---|---|
+| Date | 2027-03-01 |
+| Category | Business |
+| Status | confirmed |
+| Decided by | Product Owner (Customer), on a proposal by the Solution Architect (our company) |
+| Source | [MTG-20270301-15](meetings/2027-03-01-approval-routes.md) D2, Q5, Q7, Q8, Q12, Q14, Q15, Q17 |
+| Impacts | [SAPS-55](https://linear.app/jiringuyen/issue/SAPS-55); [SAPS-22](../03-features/SAPS-22-invoice-approval.md); [SAPS-24](https://linear.app/jiringuyen/issue/SAPS-24) |
+| Supersedes / Superseded by | Refines [DEC-021](#dec-021) and [DEC-038](#dec-038) for approvals |
+
+**Context:** With several levels and named approvers, the order of the levels, who may decide and who is notified must be set.
+
+**Decision:**
+- The levels run in order: level 1, then level 2, and so on. After the last level approves, the invoice goes to Posting.
+- Any one approver of the current level decides for the level; the first decision is final.
+- A rejection at any level is final ([DEC-014](#dec-014)).
+- Nobody decides two levels of the same invoice. Deciding an invoice one handled before (claim, correction, review) is allowed.
+- Only the approvers of the current level are notified, and only they see the invoice in their Approval queue. Everyone of
+  the company still sees it in the invoice list ([DEC-057](#dec-057)).
+- Any Accounting Manager of the company may decide at any level as a fallback, for example when no approver of a level can
+  sign in any more. The Approval route screen warns about approvers without access.
+- The invoice shows its approval history: level, approver, decision and time.
+
+**Rationale:** Proposed by the Solution Architect and accepted by the Product Owner.
+
+**Consequences & follow-ups:** The fallback must not break "nobody decides two levels": a manager who decided one level cannot
+decide another level of the same invoice (detail for the SAPS-55 spec).
+
+### DEC-079
+**Approval route changes and the default route**
+
+| Field | Value |
+|---|---|
+| Date | 2027-03-01 |
+| Category | Business |
+| Status | confirmed |
+| Decided by | Product Owner (Customer), on a proposal by the Solution Architect (our company) |
+| Source | [MTG-20270301-15](meetings/2027-03-01-approval-routes.md) D3, Q10, Q11, Q12 |
+| Impacts | [SAPS-55](https://linear.app/jiringuyen/issue/SAPS-55) |
+| Supersedes / Superseded by | — |
+
+**Context:** A route can change while invoices wait for approval, and existing companies have no route yet.
+
+**Decision:**
+- An invoice keeps the route it entered approval with (snapshot). A change applies to invoices that enter approval later.
+  On save the screen shows how many waiting invoices keep the previous route; the invoice page shows the route it follows.
+- A company without a route has one level decided by any Accounting Manager of the company: today's behavior.
+- Only the last change of a route is kept (who and when), as for the matching settings ([DEC-046](#dec-046)).
+
+**Rationale:** The snapshot is the simplest rule to understand and keeps the approval history consistent; the fallback of
+[DEC-078](#dec-078) covers an approver who is away. Options "new route for the remaining levels" and "start again at level 1" were
+not chosen.
 
 **Consequences & follow-ups:** None.
