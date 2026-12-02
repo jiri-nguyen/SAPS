@@ -1,13 +1,14 @@
 """Persistence port of exception handling (SAPS-20): one unit of work per operation, invoice row locked."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
 
+from saps.domain.approval_routes import RouteSnapshot
 from saps.domain.exception_handling import InvoiceChange, InvoiceData
 from saps.domain.invoices import ApprovalDecision, ApprovalReason, ExceptionCode, InvoiceStatus, InvoiceType
 from saps.ports.matching import OpenException
@@ -31,6 +32,12 @@ class InvoiceForHandling:
     invoice_type: InvoiceType | None = None
     company_code: str = ""
     time_zone: str = "UTC"
+    approval_snapshot: RouteSnapshot | None = None
+    """The route the invoice follows; None = default route (DEC-079)."""
+    approval_level: int | None = None
+    """The level waiting for a decision; None when the invoice does not wait (SAPS-55)."""
+    decided_levels: Mapping[UUID, int] = field(default_factory=dict)
+    """Each user who decided a level of the invoice, with that level (BR-07)."""
 
     @property
     def open_codes(self) -> list[ExceptionCode]:
@@ -102,11 +109,16 @@ class ApprovalRepository(NotificationPort, Protocol):
         comment: str | None,
         *,
         status: InvoiceStatus,
+        level: int,
+        level_count: int,
+        next_level: int | None,
+        as_fallback: bool,
         user_id: UUID,
         actor: str,
         now: datetime,
     ) -> None:
-        """Approval row, the new status (`rejected_reason` = comment if rejected), event APPROVE / REJECT."""
+        """Approval row with its level, the new status or the next level (`rejected_reason` = comment if
+        rejected), event APPROVE / REJECT."""
         ...
 
 

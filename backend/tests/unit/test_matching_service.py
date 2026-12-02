@@ -110,6 +110,9 @@ class FakeRepo:
     async def active_user_ids(self, tenant_id: UUID, role: Role) -> list[UUID]:
         return MEMBERS if role is Role.ACCOUNTING_MEMBER else MANAGERS
 
+    async def approval_recipients(self, tenant_id: UUID, invoice_id: UUID, level: int) -> list[UUID]:
+        return MANAGERS  # the default route (SAPS-55)
+
     async def add_notifications(
         self,
         tenant_id: UUID,

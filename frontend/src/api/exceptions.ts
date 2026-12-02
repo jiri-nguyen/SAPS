@@ -37,6 +37,8 @@ export interface SearchFilters {
 
 export interface ListQuery extends SearchFilters {
   assignee?: "me" | "unassigned";
+  /** The Approval queue (SAPS-55 BR-08): waits at a level the caller decides. */
+  approver?: "me";
   pageToken?: string;
   pageSize?: number;
 }
@@ -89,8 +91,13 @@ export interface ExceptionApi {
   update(invoiceId: string, body: InvoiceUpdate, etag: string): Promise<UpdateResult>;
   resolve(invoiceId: string, etag: string): Promise<Versioned>;
   reject(invoiceId: string, reason: string): Promise<Versioned>;
-  /** `decideInvoiceApproval` (SAPS-22): a comment is required when rejecting. */
-  decide(invoiceId: string, decision: "APPROVED" | "REJECTED", comment?: string): Promise<Versioned>;
+  /** `decideInvoiceApproval` (SAPS-22, SAPS-55): `level` is the current level; a comment is required to reject. */
+  decide(
+    invoiceId: string,
+    decision: "APPROVED" | "REJECTED",
+    level: number,
+    comment?: string,
+  ): Promise<Versioned>;
   /** The whole audit trail, oldest first. */
   events(invoiceId: string): Promise<InvoiceEvent[]>;
   /** `downloadInvoiceFile`, for an iframe or image on the same origin. */
@@ -117,6 +124,7 @@ export function createExceptionApi(fetchImpl: typeof fetch = fetch): ExceptionAp
     async list(query) {
       const params = filterParams(query);
       if (query.assignee) params.set("assignee", query.assignee);
+      if (query.approver) params.set("approver", query.approver);
       if (query.pageToken) params.set("pageToken", query.pageToken);
       if (query.pageSize) params.set("pageSize", String(query.pageSize));
       const response = await call(`/v1/invoices?${params.toString()}`);
@@ -149,8 +157,10 @@ export function createExceptionApi(fetchImpl: typeof fetch = fetch): ExceptionAp
         await call(path(invoiceId, "/rejection"), { method: "POST", body: JSON.stringify({ reason }) }),
       );
     },
-    async decide(invoiceId, decision, comment) {
-      const body: components["schemas"]["ApprovalCreate"] = comment ? { decision, comment } : { decision };
+    async decide(invoiceId, decision, level, comment) {
+      const body: components["schemas"]["ApprovalCreate"] = comment
+        ? { decision, level, comment }
+        : { decision, level };
       return versioned(
         await call(path(invoiceId, "/approval"), { method: "POST", body: JSON.stringify(body) }),
       );

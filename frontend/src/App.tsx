@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { type ApiHealth, fetchApiHealth } from "./api/health";
+import type { ApprovalRoutesApi } from "./api/approvalRoutes";
 import type { CalendarApi } from "./api/calendar";
 import type { ExceptionApi } from "./api/exceptions";
 import type { InvoiceApi } from "./api/invoices";
@@ -39,6 +40,7 @@ function Screens({
   settingsApi,
   notificationApi,
   calendarApi,
+  approvalRoutesApi,
 }: {
   footer: ReactNode;
   invoiceApi?: InvoiceApi;
@@ -46,6 +48,7 @@ function Screens({
   settingsApi?: SettingsApi;
   notificationApi?: NotificationApi;
   calendarApi?: CalendarApi;
+  approvalRoutesApi?: ApprovalRoutesApi;
 }) {
   const { user } = useSession();
   if (user === undefined) return <p>Loading…</p>;
@@ -65,6 +68,7 @@ function Screens({
       settingsApi={settingsApi}
       notificationApi={notificationApi}
       calendarApi={calendarApi}
+      approvalRoutesApi={approvalRoutesApi}
     />
   );
 }
@@ -77,6 +81,7 @@ export function App({
   settingsApi,
   notificationApi,
   calendarApi,
+  approvalRoutesApi,
 }: {
   checkHealth?: () => Promise<ApiHealth>;
   sessionApi?: SessionApi;
@@ -85,6 +90,7 @@ export function App({
   settingsApi?: SettingsApi;
   notificationApi?: NotificationApi;
   calendarApi?: CalendarApi;
+  approvalRoutesApi?: ApprovalRoutesApi;
 }) {
   const api = useMemo(() => sessionApi ?? createSessionApi(), [sessionApi]);
   return (
@@ -96,6 +102,7 @@ export function App({
         settingsApi={settingsApi}
         notificationApi={notificationApi}
         calendarApi={calendarApi}
+        approvalRoutesApi={approvalRoutesApi}
       />
     </SessionProvider>
   );

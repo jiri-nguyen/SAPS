@@ -72,8 +72,9 @@ describe("App", () => {
     expect(menu).not.toHaveTextContent("Review queue"); // the final review is gone (DEC-063)
     expect(menu).toHaveTextContent("All invoices");
     expect(menu).not.toHaveTextContent("Processing calendar");
-    expect(menu).not.toHaveTextContent("Approval queue");
+    expect(menu).toHaveTextContent("Approval queue"); // a member named in an approval route decides (SAPS-55)
     expect(menu).not.toHaveTextContent("Matching settings");
+    expect(menu).not.toHaveTextContent("Approval routes");
   });
 
   it("opens the upload page from the member menu", async () => {
@@ -220,7 +221,7 @@ describe("App", () => {
       "href",
       "#/approvals/inv-12",
     );
-    expect(exceptionApi.list).toHaveBeenCalledWith({ status: ["PENDING_APPROVAL"] });
+    expect(exceptionApi.list).toHaveBeenCalledWith({ status: ["PENDING_APPROVAL"], approver: "me" });
     await userEvent.setup().click(screen.getByRole("link", { name: "AOS-2026-1013" }));
     expect(await screen.findByRole("link", { name: "← Approval queue" })).toBeInTheDocument();
     expect(exceptionApi.getVersioned).toHaveBeenCalledWith("inv-12");
@@ -234,12 +235,30 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { name: "Approval queue" })).toBeInTheDocument();
   });
 
-  it("does not open the approval queue for a member", async () => {
-    window.location.hash = "#/approvals/inv-12";
+  it("opens the approval queue for a member, with the invoices that wait for them (SAPS-55 BR-08)", async () => {
+    window.location.hash = "#/approvals";
+    const exceptionApi = fakeExceptionApi();
+    render(
+      <App
+        sessionApi={fakeApi({ getSession: vi.fn().mockResolvedValue(MEMBER) })}
+        checkHealth={pending}
+        exceptionApi={exceptionApi}
+      />,
+    );
+    expect(await screen.findByRole("heading", { name: "Approval queue" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(exceptionApi.list).toHaveBeenCalledWith({ status: ["PENDING_APPROVAL"], approver: "me" }),
+    );
+    window.location.hash = "";
+  });
+
+  it("does not open the approval routes for a member", async () => {
+    window.location.hash = "#/approval-routes";
     render(
       <App sessionApi={fakeApi({ getSession: vi.fn().mockResolvedValue(MEMBER) })} checkHealth={pending} />,
     );
     expect(await screen.findByRole("heading", { name: "Upload invoices" })).toBeInTheDocument();
+    window.location.hash = "";
   });
 
   it("opens the first screen for a route the role may not use", async () => {

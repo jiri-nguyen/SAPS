@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from pydantic.alias_generators import to_camel
 
 from saps.application.processing_calendar import CalendarStatus
+from saps.domain.approval_routes import CompanyUserInfo
 from saps.domain.invoices import (
     ApprovalDecision,
     ApprovalReason,
@@ -25,6 +26,7 @@ from saps.domain.non_po_review import AccountingValues as DomainAccountingValues
 from saps.domain.processing_calendar import CalendarRule as DomainRule
 from saps.domain.processing_calendar import RuleKind
 from saps.domain.users import CurrentUser, Role
+from saps.ports.approval_routes import SavedRoute
 from saps.ports.invoices import InvoiceEventView, InvoiceSummaryView, InvoiceView
 from saps.ports.matching_settings import MatchingSettingsView
 from saps.ports.notifications import NotificationPage as NotificationPageView
@@ -112,6 +114,22 @@ class Approval(_ReadModel):
     comment: str | None
     decided_by: UserAccountRef
     decided_at: datetime
+    level: int
+    as_fallback: bool
+
+
+class InvoiceApprovalLevel(_ReadModel):
+    level: int
+    approvers: list[UserAccountRef]
+    decision: Approval | None
+
+
+class InvoiceApprovalRoute(_ReadModel):
+    """OpenAPI `InvoiceApprovalRoute`: the route of the invoice with the decision per level (SAPS-55)."""
+
+    default_route: bool
+    current_level: int | None
+    levels: list[InvoiceApprovalLevel]
 
 
 class InvoiceSource(_ReadModel):
@@ -151,12 +169,14 @@ class Invoice(_ReadModel):
     lines: list[InvoiceLine]
     exceptions: list[InvoiceException]
     approval: Approval | None
+    approval_route: InvoiceApprovalRoute | None = None
+    can_decide_approval: bool = False
     created_at: datetime
     updated_at: datetime
 
     @classmethod
-    def from_view(cls, view: InvoiceView) -> Invoice:
-        return cls.model_validate(view)
+    def from_view(cls, view: InvoiceView, *, can_decide_approval: bool = False) -> Invoice:
+        return cls.model_validate(view).model_copy(update={"can_decide_approval": can_decide_approval})
 
 
 class InvoiceSummary(_ReadModel):
@@ -268,7 +288,69 @@ class ApprovalCreate(CamelModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
 
     decision: ApprovalDecision
+    level: int = Field(ge=1, le=5)
     comment: str | None = Field(default=None, max_length=1000)
+
+
+class CompanyUser(CamelModel):
+    id: UUID
+    display_name: str
+    role: Role
+    active: bool
+
+    @classmethod
+    def of(cls, user: CompanyUserInfo) -> Self:
+        return cls(id=user.user_id, display_name=user.display_name, role=user.role, active=user.active)
+
+
+class ApprovalRouteLevel(CamelModel):
+    level: int
+    approvers: list[CompanyUser]
+
+
+class ApprovalRoute(CamelModel):
+    """`getApprovalRoutes` item: `levels` is null for the default route (DEC-079)."""
+
+    invoice_type: InvoiceType
+    levels: list[ApprovalRouteLevel] | None
+    updated_at: datetime | None
+    updated_by: str | None
+
+    @classmethod
+    def of(cls, invoice_type: InvoiceType, saved: SavedRoute | None) -> Self:
+        if saved is None:
+            return cls(invoice_type=invoice_type, levels=None, updated_at=None, updated_by=None)
+        levels = [
+            ApprovalRouteLevel(level=number, approvers=[CompanyUser.of(u) for u in users])
+            for number, users in enumerate(saved.levels, start=1)
+        ]
+        return cls(
+            invoice_type=invoice_type, levels=levels, updated_at=saved.updated_at, updated_by=saved.updated_by
+        )
+
+
+class ApprovalRoutes(CamelModel):
+    approval_threshold_usd: Decimal
+    routes: list[ApprovalRoute]
+
+
+class ApprovalRouteLevelUpdate(CamelModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+
+    approver_ids: list[UUID] = Field(max_length=100)
+
+
+class ApprovalRouteUpdate(CamelModel):
+    """The whole route of one invoice type; the count and the approvers are checked by the service (422)."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+
+    levels: list[ApprovalRouteLevelUpdate] = Field(max_length=20)
+
+
+class ApprovalRouteSaved(CamelModel):
+    route: ApprovalRoute
+    waiting_invoices: int
 
 
 class MatchingSettings(CamelModel):

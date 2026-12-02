@@ -16,12 +16,15 @@ export function StatusQueuePage({
   queue,
   label,
   emptyText,
+  approver,
 }: {
   api: ExceptionApi;
   status: InvoiceStatus;
   queue: string;
   label: string;
   emptyText: string;
+  /** "me": only the invoices that wait at a level the user decides (SAPS-55 BR-08). */
+  approver?: "me";
 }) {
   const [refresh, setRefresh] = useState(0);
   const [items, setItems] = useState<InvoiceSummary[]>([]);
@@ -31,7 +34,7 @@ export function StatusQueuePage({
 
   useEffect(() => {
     let active = true;
-    api.list({ status: [status] }).then(
+    api.list({ status: [status], approver }).then(
       (page) => {
         if (!active) return;
         setItems(page.items);
@@ -47,13 +50,13 @@ export function StatusQueuePage({
     return () => {
       active = false;
     };
-  }, [api, status, refresh]);
+  }, [api, status, approver, refresh]);
 
   async function loadMore() {
     if (next === null) return;
     setLoading(true);
     try {
-      const page = await api.list({ status: [status], pageToken: next });
+      const page = await api.list({ status: [status], approver, pageToken: next });
       setItems((current) => [...current, ...page.items]);
       setNext(page.nextPageToken ?? null);
     } catch (caught) {

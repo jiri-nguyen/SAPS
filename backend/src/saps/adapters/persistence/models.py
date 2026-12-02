@@ -9,13 +9,16 @@ from typing import Any
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     Enum,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -205,6 +208,10 @@ class Invoice(AuditMixin, Base):
     approval_reasons: Mapped[list[str] | None] = mapped_column(
         JSONB
     )  # why it waits for the manager (DEC-075)
+    # SAPS-55 (DEC-079): the route copied when the invoice entered approval (null = default route) and
+    # the level waiting for a decision (null when the invoice does not wait).
+    approval_route: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
+    approval_level: Mapped[int | None] = mapped_column(SmallInteger)
     file_name: Mapped[str] = mapped_column(String(255))
     file_content_type: Mapped[str] = mapped_column(String(100))
     file_size_bytes: Mapped[int] = mapped_column(BigInteger)
@@ -288,10 +295,42 @@ class InvoiceException(AuditMixin, Base):
     invoice: Mapped[Invoice] = relationship(back_populates="exceptions", lazy="raise")
 
 
+class ApprovalRoute(AuditMixin, Base):
+    """The approval route of one invoice type of a company (SAPS-55 BR-01); its levels are approver rows."""
+
+    __tablename__ = "approval_route"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenant.id"), primary_key=True)
+    invoice_type: Mapped[InvoiceType] = mapped_column(_enum(InvoiceType, "invoice_type"), primary_key=True)
+
+
+class ApprovalRouteApprover(AuditMixin, Base):
+    """One named approver of one level of a route (SAPS-55 BR-02); a person at most once per route."""
+
+    __tablename__ = "approval_route_approver"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "invoice_type", "user_id", name="uq_approval_route_approver_user"),
+        ForeignKeyConstraint(
+            ["tenant_id", "invoice_type"],
+            ["approval_route.tenant_id", "approval_route.invoice_type"],
+            name="fk_approval_route_approver_route",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("level_number BETWEEN 1 AND 5", name="ck_approval_route_approver_level"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenant.id"), index=True)
+    invoice_type: Mapped[InvoiceType] = mapped_column(_enum(InvoiceType, "invoice_type"))
+    level_number: Mapped[int] = mapped_column(SmallInteger)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user_account.id"))
+
+
 class Approval(AuditMixin, Base):
-    """The Accounting Manager's decision on an invoice above the approval threshold (insert only)."""
+    """A decision on one level of an invoice's approval route (SAPS-22, SAPS-55; insert only)."""
 
     __tablename__ = "approval"
+    __table_args__ = (UniqueConstraint("invoice_id", "level", name="uq_approval_invoice_level"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenant.id"), index=True)
@@ -300,6 +339,8 @@ class Approval(AuditMixin, Base):
     decision: Mapped[ApprovalDecision] = mapped_column(_enum(ApprovalDecision, "approval_decision"))
     comment: Mapped[str | None] = mapped_column(String(1000))
     decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    level: Mapped[int] = mapped_column(SmallInteger, server_default="1")
+    as_fallback: Mapped[bool] = mapped_column(Boolean, server_default="false")  # DEC-078
 
 
 class InvoiceEvent(AuditMixin, Base):

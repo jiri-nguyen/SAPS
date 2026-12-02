@@ -191,7 +191,8 @@ async def test_invoice_above_threshold_notifies_managers(engine: AsyncEngine) ->
     assert outcome is not None and outcome.status is InvoiceStatus.PENDING_APPROVAL
     assert await _notified(engine, invoice_id) == [
         ("manager1@vn.example.com", NotificationType.APPROVAL_REQUESTED),
-    ]  # Demo Vietnam has one manager in a fresh database (SAPS-42 Q2)
+        ("manager2@vn.example.com", NotificationType.APPROVAL_REQUESTED),
+    ]  # the default route: both managers of Demo Vietnam (SAPS-55 fixtures)
 
 
 async def test_exception_then_rematch_resolves_it_and_stale_message_is_skipped(

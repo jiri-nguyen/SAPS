@@ -33,7 +33,7 @@ from saps.api.schemas import (
     InvoiceUpdate,
     RejectionCreate,
 )
-from saps.application.approval import ApprovalService
+from saps.application.approval import ApprovalService, can_decide_approval
 from saps.application.exception_handling import (
     ConflictError,
     ExceptionHandlingService,
@@ -147,7 +147,7 @@ async def get_invoice_operation(
         view = await get_invoice(reader, user, invoice_id)
     except InvoiceNotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Invoice not found.") from exc
-    return _invoice_response(response, view)
+    return _invoice_response(response, view, user)
 
 
 # --- exception handling (SAPS-20) ---------------------------------------------------------------------
@@ -163,10 +163,10 @@ Approvals = Annotated[ApprovalService, Depends(approval_service)]
 IfMatch = Annotated[str | None, Header(alias="If-Match")]
 
 
-def _invoice_response(response: Response, view: InvoiceView) -> Invoice:
+def _invoice_response(response: Response, view: InvoiceView, user: CurrentUser) -> Invoice:
     """The current version travels as ETag; clients send it back as If-Match (EC-02)."""
     response.headers["ETag"] = etag_of(view.updated_at)
-    return Invoice.from_view(view)
+    return Invoice.from_view(view, can_decide_approval=can_decide_approval(view, user))
 
 
 def _problem(exc: Exception) -> HTTPException | FieldProblem:
@@ -192,6 +192,7 @@ async def list_invoices_operation(
     statuses: Annotated[list[InvoiceStatus] | None, Query(alias="status")] = None,
     invoice_type: Annotated[InvoiceType | None, Query(alias="invoiceType")] = None,
     assignee: Literal["me", "unassigned"] | None = None,
+    approver: Literal["me"] | None = None,
     vendor: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
     invoice_number: Annotated[str | None, Query(alias="invoiceNumber", min_length=1, max_length=50)] = None,
     po_number: Annotated[str | None, Query(alias="poNumber", pattern=r"^[0-9]{7}$")] = None,
@@ -205,7 +206,14 @@ async def list_invoices_operation(
     page_size: Annotated[int, Query(alias="pageSize", ge=1, le=100)] = 20,
     page_token: Annotated[str | None, Query(alias="pageToken")] = None,
 ) -> InvoiceSummaryPage:
-    base = InvoiceFilter(tuple(statuses or ()), invoice_type, assignee, user.user_id)
+    base = InvoiceFilter(
+        tuple(statuses or ()),
+        invoice_type,
+        assignee,
+        user.user_id,
+        approver=approver,
+        approver_is_manager=user.role is Role.ACCOUNTING_MANAGER,
+    )
     criteria = SearchCriteria(
         vendor=vendor,
         invoice_number=invoice_number,
@@ -238,7 +246,7 @@ async def claim_invoice(invoice_id: UUID, response: Response, user: Member, serv
     except (InvoiceNotFoundError, HandlingError) as exc:
         raise _problem(exc) from exc
     log.info("invoice_claimed", extra={"invoice_id": str(invoice_id), "user_id": str(user.user_id)})
-    return _invoice_response(response, view)
+    return _invoice_response(response, view, user)
 
 
 @router.post("/{invoice_id}/release", operation_id="releaseInvoice", response_model_by_alias=True)
@@ -255,7 +263,7 @@ async def release_invoice(
         view = await get_invoice(reader, user, invoice_id)
     except (InvoiceNotFoundError, HandlingError) as exc:
         raise _problem(exc) from exc
-    return _invoice_response(response, view)
+    return _invoice_response(response, view, user)
 
 
 @router.delete(
@@ -312,7 +320,7 @@ async def update_invoice(
     log.info("invoice_updated", extra={"invoice_id": str(invoice_id), "rematch": result.rematch})
     if result.rematch:
         response.status_code = status.HTTP_202_ACCEPTED
-    return _invoice_response(response, result.invoice)
+    return _invoice_response(response, result.invoice, user)
 
 
 @router.post(
@@ -330,7 +338,7 @@ async def resolve_invoice_exceptions(
     if view.status is InvoiceStatus.MATCHING:
         response.status_code = status.HTTP_202_ACCEPTED  # the workflow runs again (SAPS-49 BR-04)
     # a confirmed non-PO review goes on at once: 200 with Pending approval or Posting (SAPS-50 BR-04)
-    return _invoice_response(response, view)
+    return _invoice_response(response, view, user)
 
 
 @router.post("/{invoice_id}/rejection", operation_id="rejectInvoice", response_model_by_alias=True)
@@ -342,22 +350,22 @@ async def reject_invoice(
     except (InvoiceNotFoundError, HandlingError) as exc:
         raise _problem(exc) from exc
     log.info("invoice_rejected", extra={"invoice_id": str(invoice_id), "user_id": str(user.user_id)})
-    return _invoice_response(response, view)
+    return _invoice_response(response, view, user)
 
 
 @router.post("/{invoice_id}/approval", operation_id="decideInvoiceApproval", response_model_by_alias=True)
 async def decide_invoice_approval(
-    invoice_id: UUID, body: ApprovalCreate, response: Response, user: Manager, service: Approvals
+    invoice_id: UUID, body: ApprovalCreate, response: Response, user: User, service: Approvals
 ) -> Invoice:
     try:
-        view = await service.decide(user, invoice_id, body.decision, body.comment)
+        view = await service.decide(user, invoice_id, body.decision, body.comment, body.level)
     except (InvoiceNotFoundError, HandlingError) as exc:
         raise _problem(exc) from exc
     event = (
         "invoice_approved" if body.decision is ApprovalDecision.APPROVED else "invoice_rejected_by_manager"
     )
     log.info(event, extra={"invoice_id": str(invoice_id), "user_id": str(user.user_id)})
-    return _invoice_response(response, view)
+    return _invoice_response(response, view, user)
 
 
 @router.get("/{invoice_id}/file", operation_id="downloadInvoiceFile")

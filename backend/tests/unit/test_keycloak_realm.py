@@ -72,7 +72,7 @@ def test_the_client_is_confidential_with_the_authorization_code_flow_only(realm:
 def test_every_demo_user_has_its_company_group_and_role(realm: dict[str, Any]) -> None:
     expected = {u.username: (c.keycloak_group, u.role.value) for c in COMPANIES.companies for u in c.users}
     users = {u["username"]: u for u in realm["users"]}
-    assert users.keys() == expected.keys() and len(users) == 9
+    assert users.keys() == expected.keys() and len(users) == 21
     for username, (group, role) in expected.items():
         user = users[username]
         assert (user["groups"], user["realmRoles"]) == ([group], [role])

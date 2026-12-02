@@ -36,6 +36,9 @@ erDiagram
     InboundMail ||--o{ Invoice : "delivers"
     Tenant ||--o{ ProcessingCalendarRule : "closes days with"
     Tenant ||--|| MatchingSettings : "configures"
+    Tenant ||--o{ ApprovalRoute : "sets"
+    ApprovalRoute ||--o{ ApprovalRouteApprover : "names"
+    UserAccount ||--o{ ApprovalRouteApprover : "approves as"
     UserAccount ||--o{ UserSession : "signs in with"
     UserAccount ||--o{ Invoice : "uploads"
     UserAccount ||--o{ Approval : "decides"
@@ -111,6 +114,19 @@ erDiagram
         uuid invoice_id FK
         uuid decided_by FK
         enum decision
+        int level
+        bool as_fallback
+    }
+    ApprovalRoute {
+        uuid tenant_id PK
+        enum invoice_type PK
+    }
+    ApprovalRouteApprover {
+        uuid id PK
+        uuid tenant_id FK
+        enum invoice_type FK
+        int level_number
+        uuid user_id FK
     }
     InvoiceEvent {
         uuid id PK
@@ -255,6 +271,8 @@ An uploaded vendor invoice and its processing state.
 | price_tolerance_applied | decimal(18,4) | Yes | — | Internal | Tolerance used in the last matching run (snapshot of MatchingSettings) |
 | approval_threshold_applied | decimal(18,2) | Yes | — | Internal | Threshold used to decide on approval (snapshot) |
 | requires_approval | boolean | Yes | — | Internal | True when `total_amount` > `approval_threshold_applied` |
+| approval_route | jsonb | Yes | — | Internal | The approval route the invoice follows: a copy taken when it enters Pending approval, a list of levels with their approvers (`id`, `name`); null = the default route (one level, any Accounting Manager). Kept after the decisions for the history ([DEC-079](../01-requirements/decision-log.md#dec-079), [SAPS-55](../03-features/SAPS-55-approval-routes.md)) |
+| approval_level | smallint | Yes | — | Internal | The level waiting for a decision, 1 – 5; null when the invoice does not wait for approval |
 | approval_reasons | jsonb | Yes | — | Internal | Why the invoice needs the Accounting Manager: a list of `ABOVE_THRESHOLD`, `DELAYED_INVOICE`; set by matching or by the confirmation of a non-PO review ([DEC-075](../01-requirements/decision-log.md#dec-075), [SAPS-50](../03-features/SAPS-50-non-po-review.md)) |
 | assigned_to | uuid | Yes | FK → UserAccount | Internal | Accounting Member who picked the invoice from the exception queue ([DEC-016](../01-requirements/decision-log.md#dec-016)) |
 | uploaded_by | uuid | Yes | FK → UserAccount | Internal | Accounting Member who uploaded the file; null for an invoice received by mail (set when `channel` is `UPLOAD`) |
@@ -396,8 +414,45 @@ An exception raised for an invoice; an invoice can have several, at most one ope
 | resolved_at | timestamp UTC | Yes | — | Internal | Resolution time |
 | accepted_fingerprint | string(64) | Yes | — | Internal | SHA-256 of the values an Accounting Member accepted the exception on (line: PO, PO line, DO number, quantity, unit price; header: vendor, normalized invoice number, all lines); a re-run does not raise a finding with the same code, line and fingerprint again ([SAPS-49](../03-features/SAPS-49-straight-through-posting.md) BR-05) |
 
+### ApprovalRoute
+The approval route of one invoice type of a company: 1 – 5 levels with the approvers of each level ([DEC-077](../01-requirements/decision-log.md#dec-077), [SAPS-55](../03-features/SAPS-55-approval-routes.md)). A company without a row has the default route ([DEC-079](../01-requirements/decision-log.md#dec-079)). The levels are the rows of ApprovalRouteApprover.
+
+| Property | Value |
+|---|---|
+| Data store / table | SAPS Database / `approval_route` |
+| Owning container | SAPS API |
+| Lifecycle | created at the first save; each save replaces the approvers; no history, only the last change (`updated_by`, `updated_at`) |
+| Retention | current values only |
+| Expected volume | at most 2 rows per tenant |
+
+| Attribute | Type | Null | Key | Class. | Description |
+|---|---|---|---|---|---|
+| tenant_id | uuid | No | PK, FK → Tenant | Internal | Company the route belongs to |
+| invoice_type | enum | No | PK | Internal | `NON_TRADE_PO` or `NON_PO` (check constraint); trade PO invoices are not approved ([DEC-071](../01-requirements/decision-log.md#dec-071)) |
+
+### ApprovalRouteApprover
+One named approver of one level of a route. A person appears at most once per route, because nobody decides two levels of one invoice ([DEC-078](../01-requirements/decision-log.md#dec-078)).
+
+| Property | Value |
+|---|---|
+| Data store / table | SAPS Database / `approval_route_approver` |
+| Owning container | SAPS API |
+| Lifecycle | replaced as a whole at each save of the route; deleted with the route |
+| Retention | current values only |
+| Expected volume | at most 5 levels × the users of the company per route |
+
+| Attribute | Type | Null | Key | Class. | Description |
+|---|---|---|---|---|---|
+| id | uuid | No | PK | Internal | Surrogate key |
+| tenant_id | uuid | No | FK → Tenant | Internal | Company |
+| invoice_type | enum | No | FK → ApprovalRoute (with `tenant_id`) | Internal | Route the approver belongs to |
+| level_number | smallint | No | — | Internal | Level 1 – 5 (check constraint) |
+| user_id | uuid | No | FK → UserAccount | Internal | Accounting Member or Accounting Manager; active when the route is saved |
+
+Unique: (`tenant_id`, `invoice_type`, `user_id`).
+
 ### Approval
-The Accounting Manager's decision on an invoice above the approval threshold ([DEC-009](../01-requirements/decision-log.md#dec-009), [DEC-013](../01-requirements/decision-log.md#dec-013)).
+A decision on one level of an invoice's approval route ([DEC-009](../01-requirements/decision-log.md#dec-009), [DEC-013](../01-requirements/decision-log.md#dec-013), [DEC-078](../01-requirements/decision-log.md#dec-078)).
 
 | Property | Value |
 |---|---|
@@ -405,16 +460,20 @@ The Accounting Manager's decision on an invoice above the approval threshold ([D
 | Owning container | SAPS API |
 | Lifecycle | insert only |
 | Retention | as Invoice |
-| Expected volume | 0–1 per invoice in the PoC |
+| Expected volume | 0 – 5 per invoice (one per level decided) |
 
 | Attribute | Type | Null | Key | Class. | Description |
 |---|---|---|---|---|---|
 | id | uuid | No | PK | Internal | Surrogate key |
 | invoice_id | uuid | No | FK → Invoice | Internal | Invoice decided on |
-| decided_by | uuid | No | FK → UserAccount | Internal | Accounting Manager |
+| decided_by | uuid | No | FK → UserAccount | Internal | Named approver of the level, or an Accounting Manager as a fallback |
 | decision | enum | No | — | Internal | `APPROVED`, `REJECTED` |
 | comment | string(1000) | Yes | — | Internal | Reason, mandatory when rejected |
 | decided_at | timestamp UTC | No | — | Internal | Decision time |
+| level | smallint | No | — | Internal | Level of the route that was decided; 1 for decisions before SAPS-55 |
+| as_fallback | boolean | No | — | Internal | True when the decider is an Accounting Manager who is not named on the level |
+
+Unique: (`invoice_id`, `level`).
 
 ### InvoiceEvent
 Audit trail of status changes and user actions on an invoice.
@@ -455,7 +514,7 @@ so read state is per user.
 | id | uuid | No | PK | Internal | Surrogate key |
 | recipient_id | uuid | No | FK → UserAccount | Internal | Recipient |
 | invoice_id | uuid | No | FK → Invoice | Internal | Invoice concerned |
-| type | enum | No | — | Internal | `EXCEPTION_RAISED` (Accounting Members), `APPROVAL_REQUESTED` (Accounting Manager), `REVIEW_REQUESTED` (Accounting Members) |
+| type | enum | No | — | Internal | `EXCEPTION_RAISED` (Accounting Members), `APPROVAL_REQUESTED` (the approvers of the level the invoice waits at; the Accounting Managers on the default route, [DEC-078](../01-requirements/decision-log.md#dec-078)), `REVIEW_REQUESTED` (Accounting Members) |
 | message | string(500) | No | — | Internal | Text shown in the UI |
 | read_at | timestamp UTC | Yes | — | Internal | Null while unread |
 
@@ -524,8 +583,9 @@ stateDiagram-v2
     Exception --> PendingApproval: non-PO review confirmed, total above threshold or delayed invoice (DEC-075, DEC-076)
     Exception --> Posting: non-PO review confirmed, no manager review needed (DEC-076)
     Exception --> Rejected: rejected by Accounting Member (DEC-014)
-    PendingApproval --> Posting: approved by Accounting Manager
-    PendingApproval --> Rejected: rejected by Accounting Manager (DEC-014)
+    PendingApproval --> PendingApproval: approved below the last level, next level (DEC-078)
+    PendingApproval --> Posting: approved at the last level (DEC-078)
+    PendingApproval --> Rejected: rejected at any level (DEC-014)
     Posting --> Posted: ERP posting port answers ok (DEC-064)
     Posted --> [*]
     Rejected --> [*]
@@ -541,7 +601,7 @@ BR-10); Completed stays. An invoice in Posting waits on a closed day ([DEC-070](
 | OnHold | Received on a closed day of the company's processing calendar; not extracted or matched | End of the closed period, or "Process now" by an Accounting Manager |
 | Matching | Extraction, duplicate check, type derivation and matching in progress; also after exceptions were accepted (extraction is not repeated) | SAPS Worker |
 | Exception | Automatic processing stopped (EX1–EX15); in the shared exception queue | Accounting Member |
-| PendingApproval | Non-trade PO or non-PO invoice with a total above the approval threshold ([DEC-071](../01-requirements/decision-log.md#dec-071)); a non-PO invoice also when it is more than 3 months old ([DEC-075](../01-requirements/decision-log.md#dec-075)) | Accounting Manager |
+| PendingApproval | Non-trade PO or non-PO invoice with a total above the approval threshold ([DEC-071](../01-requirements/decision-log.md#dec-071)); a non-PO invoice also when it is more than 3 months old ([DEC-075](../01-requirements/decision-log.md#dec-075)); it goes through the levels of its approval route in order ([DEC-077](../01-requirements/decision-log.md#dec-077)) | The approvers of the current level; any Accounting Manager as a fallback |
 | Posting | Passed the workflow (and the approval); waiting to be posted to the ERP | SAPS Worker (`post_invoice`) |
 | Posted | Posted to the ERP; final | — |
 | Rejected | Invoice rejected; final state | — |
@@ -553,7 +613,7 @@ Implemented in [SAPS-41](../03-features/SAPS-41-tenant-isolation.md) following [
 
 | Item | Value |
 |---|---|
-| Tenant-owned tables | `user_account`, `user_session`, `matching_settings`, `invoice`, `invoice_line`, `invoice_exception`, `approval`, `invoice_event`, `notification` (every table with `tenant_id`; a CI test checks this) |
+| Tenant-owned tables | `user_account`, `user_session`, `matching_settings`, `approval_route`, `approval_route_approver`, `invoice`, `invoice_line`, `invoice_exception`, `approval`, `invoice_event`, `notification` (every table with `tenant_id`; a CI test checks this) |
 | Row-level security | `ENABLE` and `FORCE`; policy `tenant_isolation` for all commands: `tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid` in `USING` and `WITH CHECK` — no company set means no rows |
 | Roles | `saps` owner (migrations, seed); `saps_app` (SAPS API, worker jobs; subject to RLS); `saps_system` (sweeper only; `BYPASSRLS`) |
 | Company per transaction | `SELECT set_config('app.tenant_id', <tenant>, true)` at the start of every transaction (transaction-local) |

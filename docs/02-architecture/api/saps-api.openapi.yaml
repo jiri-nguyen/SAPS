@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: SAPS API
-  version: "0.12.0"
+  version: "0.13.0"
   description: |
     HTTP API of Smart-AP-Suite, called by the SAPS Web App. Covers sign-in, invoice upload and mail intake, the exception queue,
     approval, posting to the ERP, notifications and matching settings.
@@ -47,6 +47,8 @@ tags:
     description: Price tolerance and approval threshold (DEC-015)
   - name: ProcessingCalendar
     description: Days on which a company does not process invoices (DEC-062)
+  - name: ApprovalRoutes
+    description: Approval routes with several levels per company and the users that can be approvers (DEC-077)
   - name: Health
     description: Liveness of the SAPS API
 security:
@@ -232,8 +234,8 @@ paths:
       operationId: listInvoices
       summary: List invoices
       description: |
-        Newest upload first. The exception queue (DEC-016) is `status=EXCEPTION`; approvals waiting for the
-        Accounting Manager are `status=PENDING_APPROVAL`. The screen "All invoices" (SAPS-46, DEC-057) uses the
+        Newest upload first. The exception queue (DEC-016) is `status=EXCEPTION`; the Approval queue is
+        `status=PENDING_APPROVAL&approver=me` (SAPS-55 BR-08). The screen "All invoices" (SAPS-46, DEC-057) uses the
         other filters; all filters are combined with AND. Text filters match part of the value: `vendor` the vendor
         name or code ignoring case; `invoiceNumber` the number ignoring case, spaces and `-` `.` `/` (DEC-042).
         `poNumber` matches any line exactly. Ranges include both ends. `uploadedFrom` / `uploadedTo` are days in the
@@ -259,6 +261,13 @@ paths:
           required: false
           description: "`me` = claimed by the caller; `unassigned` = not claimed by anyone"
           schema: { type: string, enum: [me, unassigned] }
+        - name: approver
+          in: query
+          required: false
+          description: |
+            `me` = waiting at a level where the caller is a named approver, or, for an Accounting Manager, on the
+            default route (SAPS-55 BR-08). Combine with `status=PENDING_APPROVAL`.
+          schema: { type: string, enum: [me] }
         - { name: vendor, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 200 } }
         - { name: invoiceNumber, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 50 } }
         - { name: poNumber, in: query, required: false, schema: { $ref: "#/components/schemas/PoNumber" } }
@@ -445,12 +454,17 @@ paths:
       - $ref: "#/components/parameters/InvoiceId"
     post:
       operationId: decideInvoiceApproval
-      summary: Approve or reject an invoice above the approval threshold
+      summary: Approve or reject an invoice at the current level of its approval route
       description: |
-        Allowed in status `PENDING_APPROVAL` (DEC-009). `APPROVED` → `POSTING` (posted to the ERP, DEC-063); `REJECTED` → `REJECTED`,
-        a final state (DEC-014). A comment is required when rejecting.
+        Allowed in status `PENDING_APPROVAL` at the current level of the invoice's approval route (SAPS-55, DEC-078).
+        `level` must be the current level (`approvalRoute.currentLevel`), else `409`; another decider of the level was
+        first, or the page is stale. The caller must be a named approver of the level, or any Accounting Manager
+        (fallback), and must not have decided another level of the invoice; else `403`.
+        `APPROVED` below the last level → the invoice stays `PENDING_APPROVAL` at the next level; at the last level →
+        `POSTING` (DEC-063). `REJECTED` at any level → `REJECTED`, a final state (DEC-014). A comment is required when
+        rejecting.
       tags: [Invoices]
-      x-roles: [ACCOUNTING_MANAGER]
+      x-roles: [ACCOUNTING_MEMBER, ACCOUNTING_MANAGER]
       parameters:
         - $ref: "#/components/parameters/CorrelationId"
       requestBody:
@@ -692,6 +706,88 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/approval-routes:
+    get:
+      operationId: getApprovalRoutes
+      summary: Approval routes of the caller's company
+      description: |
+        Both routes (`NON_TRADE_PO`, `NON_PO`) and the approval threshold (read-only here; changed in the matching
+        settings). A route that was never set has `levels: null`: the default route, one level decided by any
+        Accounting Manager (DEC-079).
+      tags: [ApprovalRoutes]
+      x-roles: [ACCOUNTING_MANAGER]
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: The routes
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApprovalRoutes" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/approval-routes/{invoiceType}:
+    parameters:
+      - name: invoiceType
+        in: path
+        required: true
+        description: "`NON_TRADE_PO` or `NON_PO`; trade PO invoices are not approved (DEC-071), so `TRADE_PO` is a `404`"
+        schema: { $ref: "#/components/schemas/InvoiceType" }
+    put:
+      operationId: updateApprovalRoute
+      summary: Replace the approval route of one invoice type
+      description: |
+        Only the Accounting Manager (DEC-077). 1 – 5 levels in order; each level names at least one active user of the
+        company; a person at most once per route. A route that is not valid is a `422` whose `errors` name the field
+        (`levels[1].approverIds`); nothing is saved. Invoices already waiting for approval keep the route they entered
+        with (DEC-079); `waitingInvoices` counts them.
+      tags: [ApprovalRoutes]
+      x-roles: [ACCOUNTING_MANAGER]
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalRouteUpdate" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApprovalRouteSaved" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/users:
+    get:
+      operationId: listCompanyUsers
+      summary: Users of the caller's company that can be named as approvers
+      description: |
+        Active Accounting Members and Accounting Managers of the company that SAPS knows: seeded, or signed in at least
+        once (DEC-077). Users and roles are managed in Keycloak (DEC-054). Sorted by display name.
+      tags: [ApprovalRoutes]
+      x-roles: [ACCOUNTING_MANAGER]
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: The users
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CompanyUser" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "500": { $ref: "#/components/responses/InternalError" }
 
   /v1/accounting-values:
@@ -967,7 +1063,15 @@ components:
         exceptions:
           type: array
           items: { $ref: "#/components/schemas/InvoiceException" }
-        approval: { oneOf: [{ $ref: "#/components/schemas/Approval" }, { type: "null" }] }
+        approval:
+          description: The last approval decision (any level); the decisions per level are in `approvalRoute`
+          oneOf: [{ $ref: "#/components/schemas/Approval" }, { type: "null" }]
+        approvalRoute:
+          description: The route the invoice follows (snapshot taken when it entered approval, DEC-079); null when it never needed approval
+          oneOf: [{ $ref: "#/components/schemas/InvoiceApprovalRoute" }, { type: "null" }]
+        canDecideApproval:
+          type: boolean
+          description: True when the caller may approve or reject at the current level now (SAPS-55 BR-06, BR-07)
         createdAt: { type: string, format: date-time, readOnly: true }
         updatedAt: { type: string, format: date-time, readOnly: true }
     InvoiceSource:
@@ -1020,13 +1124,33 @@ components:
         createdAt: { type: string, format: date-time }
     Approval:
       type: object
-      required: [id, decision, decidedBy, decidedAt]
+      required: [id, decision, decidedBy, decidedAt, level, asFallback]
       properties:
         id: { type: string, format: uuid }
         decision: { $ref: "#/components/schemas/ApprovalDecision" }
         comment: { type: [string, "null"], maxLength: 1000 }
         decidedBy: { $ref: "#/components/schemas/UserAccountRef" }
         decidedAt: { type: string, format: date-time }
+        level: { type: integer, minimum: 1, maximum: 5, description: "Level of the approval route (1 for decisions before SAPS-55)" }
+        asFallback: { type: boolean, description: "Decided by an Accounting Manager who is not named on the level (DEC-078)" }
+    InvoiceApprovalRoute:
+      type: object
+      required: [defaultRoute, currentLevel, levels]
+      properties:
+        defaultRoute: { type: boolean, description: "One level decided by any Accounting Manager (no route set when the invoice entered approval)" }
+        currentLevel: { type: [integer, "null"], minimum: 1, maximum: 5, description: "Level waiting for a decision; null when the invoice no longer waits" }
+        levels:
+          type: array
+          items:
+            type: object
+            required: [level, approvers, decision]
+            properties:
+              level: { type: integer, minimum: 1, maximum: 5 }
+              approvers:
+                description: Named approvers; empty on the default route (any Accounting Manager)
+                type: array
+                items: { $ref: "#/components/schemas/UserAccountRef" }
+              decision: { oneOf: [{ $ref: "#/components/schemas/Approval" }, { type: "null" }] }
     InvoiceUpdate:
       type: object
       description: Corrections during exception handling. Fields not sent stay unchanged; `lines` replaces all lines.
@@ -1059,9 +1183,10 @@ components:
         costCenter: { type: [string, "null"], maxLength: 20, description: "Non-PO invoices only; else 422" }
     ApprovalCreate:
       type: object
-      required: [decision]
+      required: [decision, level]
       properties:
         decision: { $ref: "#/components/schemas/ApprovalDecision" }
+        level: { type: integer, minimum: 1, maximum: 5, description: "The current level the caller decides (SAPS-55)" }
         comment:
           type: string
           maxLength: 1000
@@ -1094,6 +1219,64 @@ components:
         message: { type: string, maxLength: 500 }
         readAt: { type: [string, "null"], format: date-time }
         createdAt: { type: string, format: date-time }
+    CompanyUser:
+      type: object
+      required: [id, displayName, role, active]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string, maxLength: 200 }
+        role: { type: string, enum: [ACCOUNTING_MEMBER, ACCOUNTING_MANAGER] }
+        active: { type: boolean, description: "False when the user can no longer sign in (shown as \"no access\" on the route screen)" }
+    ApprovalRouteLevel:
+      type: object
+      required: [level, approvers]
+      properties:
+        level: { type: integer, minimum: 1, maximum: 5 }
+        approvers:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/CompanyUser" }
+    ApprovalRoute:
+      type: object
+      required: [invoiceType, levels, updatedAt, updatedBy]
+      properties:
+        invoiceType: { type: string, enum: [NON_TRADE_PO, NON_PO] }
+        levels:
+          description: 1 – 5 levels in order; null = default route (one level, any Accounting Manager)
+          type: [array, "null"]
+          items: { $ref: "#/components/schemas/ApprovalRouteLevel" }
+        updatedAt: { type: [string, "null"], format: date-time, readOnly: true }
+        updatedBy: { type: [string, "null"], readOnly: true, description: "Display name of the user who saved the route last (DEC-079)" }
+    ApprovalRoutes:
+      type: object
+      required: [approvalThresholdUsd, routes]
+      properties:
+        approvalThresholdUsd: { $ref: "#/components/schemas/Amount" }
+        routes:
+          type: array
+          items: { $ref: "#/components/schemas/ApprovalRoute" }
+    ApprovalRouteUpdate:
+      type: object
+      required: [levels]
+      properties:
+        levels:
+          description: Levels in order; the count (1 – 5) and the approvers are checked by the SAPS API (`422`)
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [approverIds]
+            properties:
+              approverIds:
+                type: array
+                maxItems: 100
+                items: { type: string, format: uuid }
+    ApprovalRouteSaved:
+      type: object
+      required: [route, waitingInvoices]
+      properties:
+        route: { $ref: "#/components/schemas/ApprovalRoute" }
+        waitingInvoices: { type: integer, minimum: 0, description: "Invoices of this type waiting for approval; they keep their previous route (DEC-079)" }
     MatchingSettings:
       type: object
       required: [priceToleranceUsd, approvalThresholdUsd, updatedAt, updatedBy]

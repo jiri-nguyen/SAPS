@@ -15,6 +15,7 @@ export const MENU_BY_ROLE: Record<Role, readonly [MenuItem, ...MenuItem[]]> = {
   ACCOUNTING_MEMBER: [
     { id: "upload", label: "Upload invoices" },
     { id: "exceptions", label: "Exception queue" },
+    { id: "approvals", label: "Approval queue" }, // a member named in an approval route decides (SAPS-55)
     { id: "invoices", label: "All invoices" },
   ],
   ACCOUNTING_MANAGER: [
@@ -23,6 +24,7 @@ export const MENU_BY_ROLE: Record<Role, readonly [MenuItem, ...MenuItem[]]> = {
     { id: "invoices", label: "All invoices" },
     { id: "processing-calendar", label: "Processing calendar" },
     { id: "matching-settings", label: "Matching settings" },
+    { id: "approval-routes", label: "Approval routes" },
   ],
 };
 

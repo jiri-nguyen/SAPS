@@ -112,13 +112,14 @@ describe("exception API", () => {
 
   it("decides an approval with and without a comment (SAPS-22)", async () => {
     const { api, fetchImpl } = setup(reply(200, INVOICE), reply(200, INVOICE));
-    await api.decide("inv-1", "APPROVED");
-    await api.decide("inv-1", "REJECTED", "Price is not agreed.");
+    await api.decide("inv-1", "APPROVED", 2);
+    await api.decide("inv-1", "REJECTED", 1, "Price is not agreed.");
     expect(call(fetchImpl).url).toBe("/v1/invoices/inv-1/approval");
     expect(call(fetchImpl).init.method).toBe("POST");
-    expect(JSON.parse(call(fetchImpl).init.body as string)).toEqual({ decision: "APPROVED" });
+    expect(JSON.parse(call(fetchImpl).init.body as string)).toEqual({ decision: "APPROVED", level: 2 });
     expect(JSON.parse(call(fetchImpl, 1).init.body as string)).toEqual({
       decision: "REJECTED",
+      level: 1,
       comment: "Price is not agreed.",
     });
   });

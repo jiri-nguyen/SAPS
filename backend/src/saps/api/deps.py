@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from saps.adapters.erp.factory import erp_adapter
 from saps.adapters.identity.oidc import OidcIdentityProvider
+from saps.adapters.persistence.approval_route_repository import SqlApprovalRouteRepository
 from saps.adapters.persistence.db import get_engine, session_factory, set_tenant
 from saps.adapters.persistence.exception_repository import SqlExceptionUnitOfWork
 from saps.adapters.persistence.invoice_repository import SqlInvoiceRepository
@@ -24,6 +25,7 @@ from saps.adapters.queue.dramatiq_queue import DramatiqJobQueue
 from saps.adapters.security.fernet_cipher import FernetTokenCipher
 from saps.adapters.storage.s3_storage import S3FileStorage
 from saps.application.approval import ApprovalService
+from saps.application.approval_routes import ApprovalRouteService
 from saps.application.auth import AuthService
 from saps.application.exception_handling import ExceptionHandlingService
 from saps.application.matching_settings import MatchingSettingsService
@@ -240,6 +242,14 @@ async def invoice_hold_service(
 def matching_settings_service(session: TenantDb) -> MatchingSettingsService:
     """Runs in the request's transaction; the settings row lock ends with it."""
     return MatchingSettingsService(SqlMatchingSettingsRepository(session))
+
+
+# --- Approval routes (SAPS-55) -----------------------------------------------------------------------------
+
+
+def approval_route_service(session: TenantDb) -> ApprovalRouteService:
+    """Runs in the request's transaction; the route lock ends with it."""
+    return ApprovalRouteService(SqlApprovalRouteRepository(session), SqlMatchingSettingsRepository(session))
 
 
 # --- Notifications (SAPS-24) ----------------------------------------------------------------------------

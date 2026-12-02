@@ -33,9 +33,16 @@ TENANT_TABLES = (
     "invoice_event",
     "notification",
 )
-# `inbound_mail` (SAPS-45) and `processing_calendar_rule` (SAPS-52) are not filled by these scenarios;
-# test_mail_intake and test_processing_calendar check them.
-CATALOG_TABLES = (*TENANT_TABLES, "inbound_mail", "processing_calendar_rule")
+# `inbound_mail` (SAPS-45), `processing_calendar_rule` (SAPS-52), `approval_route` and
+# `approval_route_approver` (SAPS-55) are not filled by these scenarios; test_mail_intake,
+# test_processing_calendar and test_approval_routes check them.
+CATALOG_TABLES = (
+    *TENANT_TABLES,
+    "inbound_mail",
+    "processing_calendar_rule",
+    "approval_route",
+    "approval_route_approver",
+)
 DS26 = (
     FIXTURES / "ds-26/invoices/ds-26-non-trade-above-threshold.pdf"
 )  # Pending approval (non-trade, SAPS-54)

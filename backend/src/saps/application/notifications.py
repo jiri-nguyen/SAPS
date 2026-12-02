@@ -38,10 +38,15 @@ def invoice_display_name(invoice: NamedInvoice) -> str:
 
 
 async def notify_status(
-    port: NotificationPort, invoice: NamedInvoice, status: InvoiceStatus, codes: Sequence[ExceptionCode]
+    port: NotificationPort,
+    invoice: NamedInvoice,
+    status: InvoiceStatus,
+    codes: Sequence[ExceptionCode],
+    level: int = 1,
 ) -> None:
     """Exception → Accounting Members (only the claimant of a claimed invoice); PendingApproval → Accounting
-    Managers. Posting and Posted notify nobody: there is no final review any more (SAPS-49 BR-08, DEC-063)."""
+    Managers of the company on the default route, otherwise the approvers of `level` (SAPS-55 BR-08).
+    Posting and Posted notify nobody: there is no final review any more (SAPS-49 BR-08, DEC-063)."""
     name = invoice_display_name(invoice)
     if status is InvoiceStatus.EXCEPTION:
         kind = NotificationType.EXCEPTION_RAISED
@@ -53,7 +58,7 @@ async def notify_status(
     elif status is InvoiceStatus.PENDING_APPROVAL:
         kind = NotificationType.APPROVAL_REQUESTED
         message = f"{name} needs approval."
-        recipients = await port.active_user_ids(invoice.tenant_id, Role.ACCOUNTING_MANAGER)
+        recipients = await port.approval_recipients(invoice.tenant_id, invoice.id, level)
     else:
         return
     if not recipients:  # EC-04

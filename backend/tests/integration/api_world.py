@@ -87,9 +87,9 @@ class Api:
         return await self.request(who, "POST", f"/v1/invoices/{invoice_id}/confirmation")
 
     async def decide(
-        self, who: str, invoice_id: uuid.UUID, decision: str, comment: str | None = None
+        self, who: str, invoice_id: uuid.UUID, decision: str, comment: str | None = None, level: int = 1
     ) -> Response:
-        body: dict[str, Any] = {"decision": decision}
+        body: dict[str, Any] = {"decision": decision, "level": level}
         if comment is not None:
             body["comment"] = comment
         return await self.request(who, "POST", f"/v1/invoices/{invoice_id}/approval", json=body)

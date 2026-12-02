@@ -13,6 +13,7 @@ from saps.api.origin_check import OriginCheckMiddleware
 from saps.api.problems import install_problem_handlers
 from saps.api.routers import (
     accounting,
+    approval_routes,
     invoices,
     matching_settings,
     notifications,
@@ -59,6 +60,7 @@ def create_app() -> FastAPI:
     install_problem_handlers(app)
     app.include_router(session.router)
     app.include_router(invoices.router)
+    app.include_router(approval_routes.router)
     app.include_router(matching_settings.router)
     app.include_router(processing_calendar.router)
     app.include_router(notifications.router)

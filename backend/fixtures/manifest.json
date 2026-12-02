@@ -144,6 +144,11 @@
       "sha256": "77c42ff2a479764c91a6a9315544bb1c56de55914d1a693c2fa00e5b8551d54e",
       "file": "ds-30/invoices/ds-30-non-po-delayed.pdf",
       "data": "ds-30/invoices/ds-30-non-po-delayed.json"
+    },
+    {
+      "sha256": "a69d97912651d0da0671a065d2f9e7427dc2e2e6c6cd07819c5ef0daa37c69bd",
+      "file": "ds-31/invoices/ds-31-approval-route.pdf",
+      "data": "ds-31/invoices/ds-31-approval-route.json"
     }
   ]
 }

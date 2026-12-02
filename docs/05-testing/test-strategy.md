@@ -26,7 +26,7 @@ Scope: Proof of Concept ([DEC-003](../01-requirements/decision-log.md#dec-003)).
 | Unit | Matching rules, type derivation, tolerance, approval and state transitions | SAPS API / SAPS Worker domain logic; SAPS Web App components | Dev | pytest; Vitest + React Testing Library | Yes | CI on every PR |
 | Integration | SAPS API and SAPS Worker with real PostgreSQL, Redis and SeaweedFS; redelivery after a worker stop; sweeper recovers invoices without a message; idempotent actors | SAPS API, SAPS Worker | Dev | pytest + Testcontainers (PostgreSQL, Redis, SeaweedFS, GreenMail test mail server for the mail intake, SAPS-45) | Yes | CI on every PR |
 | Contract | SAPS API matches its OpenAPI specification | SAPS API | Dev | Schemathesis (proposal) | Yes | CI on every PR, against [saps-api.openapi.yaml](../02-architecture/api/saps-api.openapi.yaml) |
-| End-to-end | Demo scenarios DS-01 … DS-30 (§11) | UC-01 … UC-08 | SA | Playwright | Yes | local, clean Docker Compose stack, before each demo rehearsal |
+| End-to-end | Demo scenarios DS-01 … DS-31 (§11) | UC-01 … UC-08 | SA | Playwright | Yes | local, clean Docker Compose stack, before each demo rehearsal |
 | Regression | Previously passing demo scenarios still pass | E2E suite | SA | Playwright | Yes | local, before merging to main |
 | Security | Vulnerable dependencies, insecure code patterns | all code | Dev | pip-audit, npm audit; Ruff security rules `S` (Bandit-derived) | Yes | CI on every PR |
 | Demo acceptance | Product Owner accepts the PoC | all demo scenarios | Product Owner (SA supports) | live demo | No | demo on 2027-02-22 |
@@ -55,7 +55,7 @@ There are no dev / stg / prod environments in the PoC ([CON-01](../02-architectu
 |---|---|---|
 | Pull request | Build green; unit + integration tests pass; coverage ≥ 90 % on changed code; no high findings in runtime dependencies (pip-audit; `npm audit --omit=dev`) or from Ruff security rules; high findings in dev-only dependencies without an available fix are reported, not blocking ([DEC-044](../01-requirements/decision-log.md#dec-044)); review approved | PR checks |
 | Merge to main | Pull request gate + E2E regression suite passes | PR checks |
-| Demo readiness | All demo scenarios DS-01 … DS-30 pass on a freshly created demo stack; no open Critical or High defects | Demo rehearsal checklist |
+| Demo readiness | All demo scenarios DS-01 … DS-31 pass on a freshly created demo stack; no open Critical or High defects | Demo rehearsal checklist |
 
 ## 6. Entry & Exit Criteria
 | Phase | Entry criteria | Exit criteria |
@@ -143,6 +143,7 @@ approval; DS-16 uses a non-trade PO so that it still waits for approval. The aut
 | DS-28 | Phase 2: EX15 delayed invoice | Non-trade invoice dated more than 3 months before today | Exception | EX15; DEC-073 |
 | DS-29 | Phase 2: non-PO invoice below threshold | Non-PO invoice of 220 USD; Member enters the assignment and confirms | Posted | EX2; DEC-074, DEC-076 |
 | DS-30 | Phase 2: delayed non-PO invoice | Non-PO invoice of 165 USD dated more than 3 months ago; Member confirms; Manager sees reason `DELAYED_INVOICE` | Pending approval | EX2; DEC-075 |
+| DS-31 | Phase 2: approval route with three levels | Manager sets the Non-trade PO route (member1 or member2, member3, manager1); non-trade PO invoice of 440 USD; each level approves in order; a member who is not named, a second level by one person and a stale level are refused ([SAPS-55](../03-features/SAPS-55-approval-routes.md)) | Posted | UC-04, UC-11; DEC-077, DEC-078, DEC-079 |
 
 Every exception type EX1–EX15 ([DEC-033](../01-requirements/decision-log.md#dec-033), [DEC-068](../01-requirements/decision-log.md#dec-068)) and every invoice type has at least one scenario. DS-15 after DS-01 shows EX4 and EX9 in Phase 2: DS-01 invoices the whole PO, so the PO is not open ([DEC-067](../01-requirements/decision-log.md#dec-067)).
 In each scenario the test also checks the notifications: exceptions and final reviews to Accounting Members, approvals to the Accounting Manager ([DEC-021](../01-requirements/decision-log.md#dec-021)).
