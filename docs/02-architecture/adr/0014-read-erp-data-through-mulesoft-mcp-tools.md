@@ -95,8 +95,8 @@ Rules:
   - A Python script on the developer machine. It connects an LLM running in Ollama to the MCP Tools of the Mock MuleSoft.
   - It is not part of the product and not deployed.
   - Since the MCP server has only read tools, the agent cannot change ERP data.
-- **Defaults:** the code defaults stay `dummy` and `mock` (DEC-082). The compose smoke test in CI runs with the MuleSoft
-  adapters.
+- **Defaults:** the code defaults stay `dummy` and `mock` (DEC-082). The compose stack sets the MuleSoft adapters
+  (overridable in `.env`), so the local demo and the compose smoke test in CI run through the Mock MuleSoft.
 
 ### Consequences
 - **Good:** Switching to the real MuleSoft is a URL and a credential, as long as its tools and API match the contract.

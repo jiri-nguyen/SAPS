@@ -157,6 +157,7 @@ Proposed by the Solution Architect; D1 – D3 stated or confirmed by the Product
 | Q6 | Where does the mock MCP server live: a service in the product repository (docker compose, CI) or throwaway code in `spikes/`? | In the repository (`tools/mock-mulesoft/`), started by docker compose and used by CI, because the MCP adapter is tested against it | Solution Architect (our company) | — | answered: yes → DEC-082 |
 | Q7 | Does SAPS-48 include the MCP adapter of the Background Worker now, or only the mock server and the local agent? | Both: the mock server, the MCP adapter (read operations) behind a configuration value, the mock posting API and adapter, and the local agent; the Dummy ERP Adapter stays the default | Solution Architect (our company) | — | answered: yes → DEC-082 |
 | Q8 | Which Ollama model and which MCP client does the local agent use? | A small Python agent (Ollama client and MCP client) in the repository, with a model that supports tool calling (for example Qwen 2.5 7B or Llama 3.1 8B); the model is a setting | Solution Architect (our company) | — | answered: yes → DEC-081 |
+| Q9 | Until the "Posting failed" exception exists, what happens when the ERP rejects a posting (SAPS-48 spec Q2)? | The invoice stays in Posting, the error is logged, no retry; "Posting failed" becomes its own issue when the real rejection codes are known (DEC-064) | Product Owner (Customer) | — | answered: yes → [SAPS-48](../../03-features/SAPS-48-mulesoft-erp-integration.md) BR-09 |
 
 ## 10. Next Meeting
 - On demand.

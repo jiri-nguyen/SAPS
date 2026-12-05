@@ -1,7 +1,7 @@
 ---
 id: "SAPS-48"
 title: "SAPS-48 — ERP integration through MuleSoft MCP Tools and API (mock MuleSoft)"
-status: draft            # draft | in-review | approved | deprecated
+status: in-review            # draft | in-review | approved | deprecated
 owner: "Claude Code (developer)"
 reviewers: ["Solution Architect / Tech Lead (our company)"]
 last_updated: 2027-03-01
@@ -42,10 +42,10 @@ tools ([DEC-081](../01-requirements/decision-log.md#dec-081)). The architecture 
 | BR-06 | **ERP not reachable in the SAPS API.** `getAccountingValues`, and `updateInvoice` or `resolveInvoiceExceptions` when they check a GL account or cost center of a non-PO invoice, answer `503` problem+json. Nothing is saved. The Web App shows "The ERP cannot be reached. Try again in a few minutes." | ADR-0014, SAPS-50 |
 | BR-07 | **Accounting values cache.** The MCP adapter keeps the accounting values of a company for `ACCOUNTING_VALUES_CACHE_SECONDS`. The lists change rarely and a user waits for them. | ADR-0014 |
 | BR-08 | **Posting exactly once.** One `POST` per invoice with `Idempotency-Key: <invoice ID>`. The same key returns the same ERP document number. A timeout, a transport error or a `5xx` is retried by `post_invoice` (ADR-0013). | ADR-0013, DEC-080 |
-| BR-09 | **Posting rejected.** A `422` from the posting API raises `PostingRejectedError`: the invoice stays in Posting, the error is logged, and the job is not retried. The sweeper re-sends it within its re-send limit. The "Posting failed" exception comes later (Q2). | DEC-064 |
+| BR-09 | **Posting rejected.** A `422` from the posting API raises `PostingRejectedError`: the invoice stays in Posting, the error is logged, and the job is not retried. The sweeper re-sends it within its re-send limit. The "Posting failed" exception comes later as its own issue (Q2). | DEC-064 |
 | BR-10 | **Mock MuleSoft.** It serves the four read tools and the posting API from the Dummy ERP fixtures of each demo company, so every demo sample (DS-xx) gives the same result as with the Dummy ERP Adapter. The document number is `MULE-` followed by a hash of the idempotency key. It has no write tool. | DEC-082, ADR-0014 |
 | BR-11 | **Local ERP Agent.** It runs on the developer machine with an LLM in Ollama, connects only to the MCP Tools of the Mock MuleSoft, and answers questions about ERP data of one company. It is not deployed and not part of CI. | DEC-081 |
-| BR-12 | **Defaults.** The code defaults stay `ERP_ADAPTER=dummy` and `ERP_POSTING_ADAPTER=mock`. The compose smoke test in CI runs with `mulesoft-mcp` and `mulesoft-api`. | DEC-082, Q1 |
+| BR-12 | **Defaults.** The code defaults stay `ERP_ADAPTER=dummy` and `ERP_POSTING_ADAPTER=mock`. The compose stack sets `mulesoft-mcp` and `mulesoft-api`, overridable in `.env`, so the local demo and the compose smoke test in CI run through the Mock MuleSoft. CI has no separate smoke run with the dummy adapters. | DEC-082, Q1, Q3 |
 
 ### 2.2 Affected NFRs
 | NFR | How this feature is affected |
@@ -199,11 +199,11 @@ None.
 ### 3.8 Configuration & Feature Flags
 | Key | Purpose | Default | Per environment |
 |---|---|---|---|
-| `ERP_ADAPTER` | ERP Data Port adapter: `dummy` or `mulesoft-mcp` | `dummy` | compose: Q1; CI smoke: `mulesoft-mcp` |
-| `ERP_POSTING_ADAPTER` | ERP Posting Port adapter: `mock` or `mulesoft-api` | `mock` | compose: Q1; CI smoke: `mulesoft-api` |
+| `ERP_ADAPTER` | ERP Data Port adapter: `dummy` or `mulesoft-mcp` | `dummy` | compose and CI smoke: `${ERP_ADAPTER:-mulesoft-mcp}` |
+| `ERP_POSTING_ADAPTER` | ERP Posting Port adapter: `mock` or `mulesoft-api` | `mock` | compose and CI smoke: `${ERP_POSTING_ADAPTER:-mulesoft-api}` |
 | `MULESOFT_MCP_URL` | MCP endpoint | — (required for `mulesoft-mcp`) | compose: `http://mock-mulesoft:8081/mcp` |
 | `MULESOFT_API_URL` | Base URL of the posting API | — (required for `mulesoft-api`) | compose: `http://mock-mulesoft:8081/api` |
-| `MULESOFT_TOKEN` | Bearer token for both channels | — | `.env`; the Mock MuleSoft reads the same value |
+| `MULESOFT_TOKEN` | Bearer token for both channels | — | compose: `${MULESOFT_TOKEN:-mulesoft-local}` for the SAPS API, the SAPS Worker and the Mock MuleSoft |
 | `MULESOFT_TIMEOUT_SECONDS` | Timeout of one tool call or posting request | `10` | — |
 | `ACCOUNTING_VALUES_CACHE_SECONDS` | BR-07 | `300` | — |
 | `OLLAMA_HOST`, `OLLAMA_MODEL`, `ERP_AGENT_MCP_URL` | Local ERP Agent | `http://localhost:11434`, `qwen2.5:7b`, `http://localhost:8081/mcp` | developer machine only |
@@ -221,7 +221,8 @@ The worker start-up (`load_adapters`) fails when a MuleSoft adapter is selected 
 2. Mock MuleSoft image and compose service (health check on `/health`).
 3. Adapters, factories and error mapping; `mcp` added to the backend dependencies.
 4. Web App message for `503`.
-5. CI smoke with the MuleSoft adapters; Local ERP Agent and Developer Guide.
+5. Compose: `mock-mulesoft` service; the SAPS API and SAPS Worker depend on it and use the MuleSoft adapters. CI smoke runs on that stack.
+6. Local ERP Agent and Developer Guide.
 
 **Rollback:** set `ERP_ADAPTER=dummy` and `ERP_POSTING_ADAPTER=mock`. No data migration. Invoices posted through the
 mock API keep their `MULE-…` document numbers.
@@ -256,9 +257,9 @@ mock API keep their `MULE-…` document numbers.
 ## 7. Open Questions
 | # | Question | Proposal | Asked to | Due | Status |
 |---|---|---|---|---|---|
-| Q1 | Which adapters does the local compose stack use? | `mulesoft-mcp` and `mulesoft-api`, set in `compose.yaml` as `MAIL_ADAPTER: imap` is, so the demo runs the same path as the CI smoke. The code defaults stay `dummy` and `mock` (unit tests, runs without compose). | Solution Architect (our company) | TBD | open |
-| Q2 | Until the "Posting failed" exception exists, what happens when the ERP rejects a posting? | BR-09: the invoice stays in Posting, the error is logged, no retry. "Posting failed" becomes its own issue when the real rejection codes are known (DEC-064). The mock never rejects. | Product Owner (Customer) | TBD | open |
-| Q3 | Should the CI smoke also keep a run with the dummy adapters? | No: one smoke run with the MuleSoft adapters. The dummy adapters stay covered by the existing unit and integration tests. | Solution Architect (our company) | TBD | open |
+| Q1 | Which adapters does the local compose stack use? | `mulesoft-mcp` and `mulesoft-api`, set in `compose.yaml` as `MAIL_ADAPTER: imap` is, so the demo runs the same path as the CI smoke. `.env` can override them (`${ERP_ADAPTER:-mulesoft-mcp}`). The code defaults stay `dummy` and `mock` (unit tests, runs without compose). | Solution Architect (our company) | — | answered: yes → BR-12 |
+| Q2 | Until the "Posting failed" exception exists, what happens when the ERP rejects a posting? | BR-09: the invoice stays in Posting, the error is logged, no retry. "Posting failed" becomes its own issue when the real rejection codes are known (DEC-064). The mock never rejects. | Product Owner (Customer) | — | answered: yes → BR-09 ([MTG-20270301-16](../01-requirements/meetings/2027-03-01-mulesoft-mcp-tools.md) Q9) |
+| Q3 | Should the CI smoke also keep a run with the dummy adapters? | No: one smoke run with the MuleSoft adapters. The dummy adapters stay covered by the existing unit and integration tests. | Solution Architect (our company) | — | answered: yes → BR-12 |
 
 The questions to the Product Owner about the real MuleSoft stay in
 [MTG-20270301-16](../01-requirements/meetings/2027-03-01-mulesoft-mcp-tools.md) Q1 – Q5; they do not block this issue.
