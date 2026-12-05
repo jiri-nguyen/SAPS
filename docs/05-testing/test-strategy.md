@@ -4,7 +4,7 @@ status: draft            # draft | in-review | approved | deprecated
 owner: "Solution Architect (our company)"
 reviewers: ["Tech Lead (TBD)", "Product Owner (Customer)"]
 last_updated: 2027-03-01
-related: [ADR-0004, ADR-0006, DEC-003, DEC-011, DEC-017, DEC-020, DEC-032, DEC-033, NFR-SCAL-001, NFR-SEC-001, NFR-USAB-001, SAPS-32]
+related: [ADR-0004, ADR-0006, DEC-003, DEC-011, DEC-017, DEC-020, DEC-032, DEC-033, NFR-SCAL-001, NFR-SEC-001, NFR-USAB-001, SAPS-32, SAPS-48, ADR-0014]
 ---
 
 # Test Strategy
@@ -15,7 +15,7 @@ Scope: Proof of Concept ([DEC-003](../01-requirements/decision-log.md#dec-003)).
 - **Goal:** prove that all flows run successfully in the demo on 2027-02-22
   ([DEC-020](../01-requirements/decision-log.md#dec-020), [DEC-017](../01-requirements/decision-log.md#dec-017)).
   The [demo scenario catalog](#11-poc-demo-acceptance) defines "all flows".
-- **In scope:** SAPS Web App, SAPS API, SAPS Worker and SAPS Message Broker ([ADR-0004](../02-architecture/adr/0004-process-invoices-in-background-worker.md)), SAPS File Storage ([ADR-0006](../02-architecture/adr/0006-store-invoice-files-in-seaweedfs.md)), SAPS Database; Dummy Extraction Adapter and Dummy ERP Adapter; NFRs in [nfr.md](../01-requirements/nfr.md) v0.2.
+- **In scope:** SAPS Web App, SAPS API, SAPS Worker and SAPS Message Broker ([ADR-0004](../02-architecture/adr/0004-process-invoices-in-background-worker.md)), SAPS File Storage ([ADR-0006](../02-architecture/adr/0006-store-invoice-files-in-seaweedfs.md)), SAPS Database; Dummy Extraction Adapter, Dummy ERP Adapter, and the MuleSoft MCP ERP Adapter and MuleSoft Posting Adapter against the Mock MuleSoft ([ADR-0014](../02-architecture/adr/0014-read-erp-data-through-mulesoft-mcp-tools.md)); NFRs in [nfr.md](../01-requirements/nfr.md) v0.2.
 - **Out of scope:** real OCR/AI extraction and SAP / MuleSoft integration ([SCP-OUT-01, SCP-OUT-02](../01-requirements/scope.md#4-out-of-scope)); performance and load testing; cloud environments.
 - **Test case management:** in code only (pytest, Playwright). Demo scenarios are listed in §11; each has one automated end-to-end test.
 - **References:** [Scope](../01-requirements/scope.md) · [NFRs](../01-requirements/nfr.md) · [Data Model](../02-architecture/data-model.md) · [§6 Runtime View](../02-architecture/arc42/06-runtime-view.md)
@@ -26,6 +26,8 @@ Scope: Proof of Concept ([DEC-003](../01-requirements/decision-log.md#dec-003)).
 | Unit | Matching rules, type derivation, tolerance, approval and state transitions | SAPS API / SAPS Worker domain logic; SAPS Web App components | Dev | pytest; Vitest + React Testing Library | Yes | CI on every PR |
 | Integration | SAPS API and SAPS Worker with real PostgreSQL, Redis and SeaweedFS; redelivery after a worker stop; sweeper recovers invoices without a message; idempotent actors | SAPS API, SAPS Worker | Dev | pytest + Testcontainers (PostgreSQL, Redis, SeaweedFS, GreenMail test mail server for the mail intake, SAPS-45) | Yes | CI on every PR |
 | Contract | SAPS API matches its OpenAPI specification | SAPS API | Dev | Schemathesis (proposal) | Yes | CI on every PR, against [saps-api.openapi.yaml](../02-architecture/api/saps-api.openapi.yaml) |
+| Mock MuleSoft | Both MuleSoft adapters against the Mock MuleSoft served in the test process: every tool, unknown PO, wrong token, idempotent posting; the mock answers equal the Dummy ERP Adapter for every demo company; the served tools equal [mock-mulesoft.mcp-tools.yaml](../02-architecture/api/mock-mulesoft.mcp-tools.yaml) ([SAPS-48](../03-features/SAPS-48-mulesoft-erp-integration.md) TS-05, TS-06) | MuleSoft MCP ERP Adapter, MuleSoft Posting Adapter, Mock MuleSoft | Dev | pytest + uvicorn in a thread | Yes | CI on every PR |
+| Compose smoke | The demo flows on the full Docker Compose stack, through the Mock MuleSoft (`ERP_ADAPTER=mulesoft-mcp`, `ERP_POSTING_ADAPTER=mulesoft-api`): posted invoices carry `MULE-…` numbers; the SAPS API answers `503` while the Mock MuleSoft is stopped (SAPS-48 TS-11, BR-12) | all containers | Dev | bash + curl in GitHub Actions | Yes | CI on every PR |
 | End-to-end | Demo scenarios DS-01 … DS-31 (§11) | UC-01 … UC-08 | SA | Playwright | Yes | local, clean Docker Compose stack, before each demo rehearsal |
 | Regression | Previously passing demo scenarios still pass | E2E suite | SA | Playwright | Yes | local, before merging to main |
 | Security | Vulnerable dependencies, insecure code patterns | all code | Dev | pip-audit, npm audit; Ruff security rules `S` (Bandit-derived) | Yes | CI on every PR |
@@ -80,7 +82,7 @@ Functional coverage: each demo scenario names the use cases, decisions and excep
 
 | NFR | Verification method | Evidence | Phase |
 |---|---|---|---|
-| [NFR-SCAL-001](../01-requirements/nfr.md#nfr-scal-001) | Review | Architecture review of ADR-0001, ADR-0004 and the code structure (ports, stateless SAPS API, scalable SAPS Worker); review record in Linear | before the demo |
+| [NFR-SCAL-001](../01-requirements/nfr.md#nfr-scal-001) | Review | Architecture review of ADR-0001, ADR-0004 and the code structure (ports, stateless SAPS API, scalable SAPS Worker); review record in Linear. With MuleSoft: one tool call per operation per invoice (SAPS-48 TS-01) and the `duration_ms` of `erp_tool_called` in the smoke run log | before the demo |
 | [NFR-SEC-001](../01-requirements/nfr.md#nfr-sec-001) | Demo | DS-19 (automated E2E test + live demo) | demo |
 | [NFR-USAB-001](../01-requirements/nfr.md#nfr-usab-001) | Demo | All screens shown in the demo are in English; checked in the rehearsal checklist | demo |
 
@@ -106,7 +108,7 @@ Scalability is verified by review (NFR-SCAL-001). Load tests and PSRs start afte
 "Member" = Accounting Member, "Manager" = Accounting Manager.
 
 **Phase 2 ([DEC-063](../01-requirements/decision-log.md#dec-063), [SAPS-49](../03-features/SAPS-49-straight-through-posting.md)):** there is no final
-review. A scenario that ends in Completed ends in **Posted** (ERP document `MOCK-…`) once the workflow passes or the Manager
+review. A scenario that ends in Completed ends in **Posted** (ERP document `MULE-…` from the Mock MuleSoft, SAPS-48) once the workflow passes or the Manager
 approves; "Member confirms" steps are dropped. Accepting exceptions as is runs the workflow again (DS-12, DS-13); a non-PO review does not (DS-08, DS-29, DS-30). DS-17 is
 withdrawn. **[SAPS-54](../03-features/SAPS-54-non-trade-po-checks.md) (DEC-071):** DS-03 (trade PO above the threshold) is posted without
 approval; DS-16 uses a non-trade PO so that it still waits for approval. The automated checks run these flows in the CI smoke test.

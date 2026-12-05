@@ -5,10 +5,15 @@ status: approved         # draft | in-review | approved | deprecated
 owner: "Claude Code (developer)"
 reviewers: ["Solution Architect / Tech Lead (our company)"]
 last_updated: 2027-03-01
-related: [MTG-20270301-14, SCP-IN-16, SCP-IN-06, SCP-IN-09, DEC-006, DEC-010, DEC-015, DEC-035, DEC-063, DEC-064, DEC-067, DEC-071, DEC-073, DEC-074, DEC-075, DEC-076, NFR-MAINT-001, ADR-0001, ADR-0013, SAPS-20, SAPS-22, SAPS-49, SAPS-54]
+related: [MTG-20270301-14, SCP-IN-16, SCP-IN-06, SCP-IN-09, DEC-006, DEC-010, DEC-015, DEC-035, DEC-063, DEC-064, DEC-067, DEC-071, DEC-073, DEC-074, DEC-075, DEC-076, NFR-MAINT-001, ADR-0001, ADR-0013, SAPS-20, SAPS-22, SAPS-48, SAPS-49, SAPS-54]
 ---
 
 # SAPS-50 — Human review of non-PO invoices
+
+> **Note ([SAPS-48](SAPS-48-mulesoft-erp-integration.md), 2027-03-01):** the accounting values come through the MuleSoft MCP Tools
+> in Docker Compose and are cached per company for `ACCOUNTING_VALUES_CACHE_SECONDS`. When the ERP cannot be reached,
+> `getAccountingValues`, and `updateInvoice` or `resolveInvoiceExceptions` when they check a GL account or cost center, answer `503`
+> and save nothing; the Web App shows "The ERP cannot be reached. Try again in a few minutes." (SAPS-48 BR-06).
 
 ## 1. Summary
 A non-PO invoice is extracted and then reviewed by an Accounting Member, who corrects the fields and enters a **GL account**

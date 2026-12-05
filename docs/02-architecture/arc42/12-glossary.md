@@ -4,7 +4,7 @@ status: draft            # draft | in-review | approved | deprecated
 owner: "Solution Architect (our company)"
 reviewers: ["BA (TBD)", "Tech Lead (TBD)"]
 last_updated: 2027-03-01
-related: [MTG-20261114, MTG-20261121, MTG-20261128, DEC-012, DEC-015, DEC-033, DEC-055, SAPS-45, ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006]
+related: [MTG-20261114, MTG-20261121, MTG-20261128, DEC-012, DEC-015, DEC-033, DEC-055, DEC-080, DEC-081, DEC-082, SAPS-45, SAPS-48, ADR-0014, ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006]
 ---
 
 # §12 Glossary
@@ -93,14 +93,19 @@ related: [MTG-20261114, MTG-20261121, MTG-20261128, DEC-012, DEC-015, DEC-033, D
 | Dummy ERP Adapter | Component | PoC implementation of the ERP Data Port; reads fixture files ([ADR-0001](../adr/0001-isolate-extraction-and-erp-behind-ports.md)). | L3 |
 | Dummy Extraction Adapter | Component | PoC implementation of the Extraction Port; reads fixture files ([ADR-0001](../adr/0001-isolate-extraction-and-erp-behind-ports.md)). | L3 |
 | IMAP Mail Adapter | Component | Implementation of the Mailbox Port for the local test mail server over IMAP ([ADR-0012](../adr/0012-read-invoice-mailboxes-through-a-mail-port.md)); a Microsoft Graph adapter for Outlook comes later. | L3 |
-| ERP Posting Port | Component | Interface in the SAPS Worker codebase that posts an invoice to the ERP with the invoice ID as idempotency key; Mock ERP Posting Adapter now, MuleSoft later ([ADR-0013](../adr/0013-post-invoices-through-an-erp-posting-port.md)). | L3 |
-| ERP Data Port | Component | Interface in the SAPS API / SAPS Worker codebase that provides purchase orders, goods receipts and vendors. | L3 |
+| ERP Posting Port | Component | Interface in the SAPS Worker codebase that posts an invoice to the ERP with the invoice ID as idempotency key; implemented by the Mock ERP Posting Adapter or the MuleSoft Posting Adapter ([ADR-0013](../adr/0013-post-invoices-through-an-erp-posting-port.md), [ADR-0014](../adr/0014-read-erp-data-through-mulesoft-mcp-tools.md)). | L3 |
+| ERP Data Port | Component | Interface in the SAPS API / SAPS Worker codebase that provides purchase orders, goods receipts, purchasing info records and accounting values; implemented by the Dummy ERP Adapter or the MuleSoft MCP ERP Adapter. | L3 |
 | Extraction Port | Component | Interface in the SAPS API / SAPS Worker codebase that provides extracted invoice data for an uploaded file. | L3 |
 | File Storage Port | Component | Interface for storing and reading invoice files (S3 API) ([ADR-0006](../adr/0006-store-invoice-files-in-seaweedfs.md)). | L3 |
 | Invoice Extraction Service | External System | OCR / AI service that extracts invoice data after the PoC; product TBD. Replaced by the Dummy Extraction Adapter in the PoC. | L1, L2 |
 | Job Queue Port | Component | Interface for sending and receiving processing jobs; Dramatiq on Redis in the PoC ([ADR-0004](../adr/0004-process-invoices-in-background-worker.md)). | L3 |
-| MuleSoft APIs | External System | Customer integration layer exposing SAP purchasing data (APIs or MCP Tools) after the PoC ([CON-03](02-constraints.md)). | L1, L2 |
-| SAP ERP | External System | SAP ECC or SAP S/4HANA holding purchase orders, goods receipts and vendors; reached through MuleSoft APIs. | L1, L2 |
+| MuleSoft | External System | Customer integration layer in front of the SAP ERP. Offers MCP Tools for reading ERP data and an API for posting invoices ([CON-03](02-constraints.md), [DEC-080](../../01-requirements/decision-log.md#dec-080)). Formerly "MuleSoft APIs". | L1, L2 |
+| MCP Tool | Interface | A named operation of an MCP server with a JSON Schema for its input and its output; MuleSoft offers the ERP reads as MCP Tools ([DEC-080](../../01-requirements/decision-log.md#dec-080)). | L2 |
+| MuleSoft MCP ERP Adapter | Component | Implementation of the ERP Data Port that calls the MuleSoft MCP Tools as a plain MCP client, without an LLM ([ADR-0014](../adr/0014-read-erp-data-through-mulesoft-mcp-tools.md)). | L3 |
+| MuleSoft Posting Adapter | Component | Implementation of the ERP Posting Port that posts invoices through the MuleSoft API with the invoice ID as idempotency key ([ADR-0014](../adr/0014-read-erp-data-through-mulesoft-mcp-tools.md)). | L3 |
+| Mock MuleSoft | Container | Development and CI stand-in for MuleSoft in Docker Compose: invented MCP Tools and posting API, from the Dummy ERP data ([DEC-082](../../01-requirements/decision-log.md#dec-082)). | L2 |
+| Local ERP Agent | Development tool | Script on a developer machine that lets an LLM in Ollama answer questions through the MCP Tools of the Mock MuleSoft; not part of the product ([DEC-081](../../01-requirements/decision-log.md#dec-081)). | — |
+| SAP ERP | External System | SAP ECC or SAP S/4HANA holding purchase orders, goods receipts and vendors; reached through MuleSoft. | L1, L2 |
 | Mailbox Port | Component | Interface in the SAPS Worker codebase to list, read and move the mails of a company mailbox ([ADR-0012](../adr/0012-read-invoice-mailboxes-through-a-mail-port.md)). | L3 |
 | Keycloak | Container | Identity provider for single sign-on: realm `saps`, a group per company, realm roles Accounting Member and Accounting Manager ([ADR-0010](../adr/0010-use-one-keycloak-realm-with-company-groups.md), [ADR-0011](../adr/0011-sign-in-through-keycloak-with-a-server-side-session.md)). | L2 |
 | Test Mail Server | Container | GreenMail (SMTP and IMAP) in Docker Compose that stands in for the company mailboxes in the demo and the tests ([ADR-0012](../adr/0012-read-invoice-mailboxes-through-a-mail-port.md)). | L2 |

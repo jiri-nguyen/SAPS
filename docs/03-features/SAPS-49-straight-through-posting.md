@@ -5,11 +5,15 @@ status: approved         # draft | in-review | approved | deprecated
 owner: "Claude Code (developer)"
 reviewers: ["Solution Architect / Tech Lead (our company)"]
 last_updated: 2027-03-01
-related: [MTG-20270301-9, MTG-20270301-11, DEC-070, SCP-IN-04, SCP-IN-05, SCP-IN-06, SCP-IN-08, SCP-IN-14, SCP-IN-17, SCP-IN-23, DEC-009, DEC-010, DEC-014, DEC-021, DEC-023, DEC-035, DEC-037, DEC-062, DEC-063, DEC-064, NFR-MAINT-001, NFR-SCAL-001, ADR-0001, ADR-0004, ADR-0013, SAPS-19, SAPS-20, SAPS-21, SAPS-22, SAPS-37, SAPS-51, SAPS-52]
+related: [MTG-20270301-9, MTG-20270301-11, DEC-070, SCP-IN-04, SCP-IN-05, SCP-IN-06, SCP-IN-08, SCP-IN-14, SCP-IN-17, SCP-IN-23, DEC-009, DEC-010, DEC-014, DEC-021, DEC-023, DEC-035, DEC-037, DEC-062, DEC-063, DEC-064, NFR-MAINT-001, NFR-SCAL-001, ADR-0001, ADR-0004, ADR-0013, SAPS-19, SAPS-20, SAPS-21, SAPS-22, SAPS-37, SAPS-48, SAPS-51, SAPS-52]
 ---
 
 # SAPS-49 — Straight-through posting to the ERP
 
+> **Note ([SAPS-48](SAPS-48-mulesoft-erp-integration.md), 2027-03-01):** the MuleSoft Posting Adapter (`ERP_POSTING_ADAPTER=mulesoft-api`)
+> posts through the MuleSoft API with the invoice ID as `Idempotency-Key`; Docker Compose uses it with the Mock MuleSoft, whose document
+> numbers start with `MULE-`. EC-03 now has a second case: a posting the ERP rejects (`422`) raises `PostingRejectedError`, is logged
+> as `posting_rejected` and is not retried; the invoice stays in Posting (SAPS-48 BR-09).
 
 > **Note ([SAPS-50](SAPS-50-non-po-review.md), 2027-03-01):** BR-04 (accepting the last exceptions runs the workflow again) does not apply to a non-PO invoice with EX2: its review confirmation goes straight to Pending approval or Posting (DEC-076). The posting carries GL account and cost center.
 
