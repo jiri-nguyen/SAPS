@@ -293,6 +293,36 @@ describe("InvoiceDetailPage", () => {
     );
   });
 
+  it("says that the ERP cannot be reached (503) on Confirm review and on the accounting values (SAPS-48)", async () => {
+    const [ex] = invoiceFixture().exceptions;
+    if (!ex) throw new Error("fixture");
+    const nonPo = claimedBy(MEMBER, { invoiceType: "NON_PO", exceptions: [{ ...ex, code: "EX2" }] });
+    const down = new ApiError(503, {
+      type: "about:blank",
+      title: "Service Unavailable",
+      status: 503,
+      detail: "The ERP cannot be reached. Try again in a few minutes.",
+    } as never);
+    const resolve = vi.fn().mockRejectedValue(down);
+    const { unmount } = renderPage(
+      fakeExceptionApi({ getVersioned: vi.fn().mockResolvedValue(versioned(nonPo)), resolve }),
+    );
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Confirm review" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The ERP cannot be reached. Try again in a few minutes.",
+    );
+    unmount();
+    renderPage(
+      fakeExceptionApi({
+        getVersioned: vi.fn().mockResolvedValue(versioned(nonPo)),
+        accountingValues: vi.fn().mockRejectedValue(new ApiError(503)), // a proxy answer without a problem body
+      }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The ERP cannot be reached. Try again in a few minutes.",
+    );
+  });
+
   it("shows an image file as an image", async () => {
     const image = invoiceFixture({
       file: { name: "scan.png", contentType: "image/png", sizeBytes: 1, sha256: "b".repeat(64) },
