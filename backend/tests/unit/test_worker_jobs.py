@@ -6,9 +6,13 @@ import pytest
 from saps.worker import jobs
 
 
-def test_only_the_dummy_adapters_exist() -> None:
+def test_unknown_adapters_stop_the_start_up() -> None:
+    from saps.config import Settings
+
     with pytest.raises(ValueError, match="Unknown ERP_ADAPTER: sap"):
-        jobs.erp_adapter("sap", Path("fixtures"))
+        jobs.erp_data_adapter(Settings(_env_file=None, erp_adapter="sap"))  # type: ignore[call-arg]
+    with pytest.raises(ValueError, match="Unknown ERP_POSTING_ADAPTER: sap"):
+        jobs.erp_posting_adapter(Settings(_env_file=None, erp_posting_adapter="sap"))  # type: ignore[call-arg]
     with pytest.raises(ValueError, match="Unknown EXTRACTION_ADAPTER: ocr"):
         jobs.extraction_adapter("ocr", Path("fixtures"))
 

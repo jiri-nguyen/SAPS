@@ -160,9 +160,7 @@ async def test_worker_job_runs_extraction_and_matching(
     from saps.worker import jobs
     from saps.worker.jobs import run_processing
 
-    monkeypatch.setattr(
-        jobs, "erp_adapter", lambda name, fixtures_dir: ERP
-    )  # test companies use the vn catalogue
+    monkeypatch.setattr(jobs, "erp_data_adapter", lambda settings: ERP)  # test companies use the vn catalogue
 
     invoice_id = await uploaded(engine, FIXTURES / "ds-17/invoices/ds-17-rejected-at-review.pdf")
     use_database(monkeypatch, database_url)

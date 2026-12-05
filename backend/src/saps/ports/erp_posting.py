@@ -1,4 +1,4 @@
-"""ERP Posting Port (ADR-0013): posts an invoice to the ERP. Mock in Phase 2, MuleSoft later (SAPS-48)."""
+"""ERP Posting Port (ADR-0013): posts an invoice to the ERP, through the mock or MuleSoft (SAPS-48)."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -6,6 +6,12 @@ from datetime import date
 from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
+
+
+class PostingRejectedError(Exception):
+    """The ERP refused the posting (SAPS-48 BR-09): not retried; the invoice stays in Posting.
+
+    A posting that cannot reach the ERP raises `ErpUnavailableError` and is retried (ADR-0013)."""
 
 
 @dataclass(frozen=True)
@@ -45,5 +51,8 @@ class PostingResult:
 
 class ErpPostingPort(Protocol):
     async def post(self, request: PostingRequest) -> PostingResult:
-        """Post the invoice; returns the ERP document. A failure raises (the job is retried)."""
+        """Post the invoice; returns the ERP document.
+
+        Raises `PostingRejectedError` when the ERP refuses it, `ErpUnavailableError` when it cannot be
+        reached."""
         ...

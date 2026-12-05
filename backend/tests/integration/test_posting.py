@@ -166,9 +166,7 @@ async def test_the_worker_jobs_send_the_posting_and_post_as_the_company(
     tenant = await new_tenant(engine)
     invoice_id = await uploaded(engine, DS01, tenant)
     use_database(monkeypatch, database_url)
-    monkeypatch.setattr(
-        jobs, "erp_adapter", lambda name, fixtures_dir: ERP
-    )  # the test company has no ERP data
+    monkeypatch.setattr(jobs, "erp_data_adapter", lambda settings: ERP)  # the test company has no ERP data
     get_settings.cache_clear()
     queue = MemoryQueue()
     try:

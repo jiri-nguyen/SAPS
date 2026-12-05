@@ -55,9 +55,17 @@ class Settings(BaseSettings):
 
     # Ports (ADR-0001)
     extraction_adapter: str = "dummy"
-    erp_adapter: str = "dummy"
-    erp_posting_adapter: str = "mock"  # SAPS-49, ADR-0013; `mulesoft` later (SAPS-48)
+    erp_adapter: str = "dummy"  # `dummy` or `mulesoft-mcp` (SAPS-48, ADR-0014)
+    erp_posting_adapter: str = "mock"  # `mock` or `mulesoft-api` (SAPS-49, SAPS-48)
     fixtures_dir: Path = Path("fixtures")
+
+    # MuleSoft (SAPS-48, ADR-0014): MCP Tools for the ERP reads, the API for posting; required by the
+    # MuleSoft adapters. Docker compose points them at the Mock MuleSoft.
+    mulesoft_mcp_url: str | None = None
+    mulesoft_api_url: str | None = None
+    mulesoft_token: SecretStr | None = None
+    mulesoft_timeout_seconds: float = Field(default=10, gt=0)
+    accounting_values_cache_seconds: int = Field(default=300, ge=0)
 
     # Sessions and CSRF (ADR-0008)
     web_app_origin: str = "http://localhost:5173"

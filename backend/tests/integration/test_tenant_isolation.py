@@ -318,9 +318,7 @@ async def test_worker_jobs_run_as_the_company_of_the_message(
     from saps.worker import jobs
     from saps.worker.jobs import run_processing
 
-    monkeypatch.setattr(
-        jobs, "erp_adapter", lambda name, fixtures_dir: ERP
-    )  # test companies use the vn catalogue
+    monkeypatch.setattr(jobs, "erp_data_adapter", lambda settings: ERP)  # test companies use the vn catalogue
 
     a, b = await _company(engine), await _company(engine)
     with_company = await uploaded(

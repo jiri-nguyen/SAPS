@@ -10,8 +10,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from saps.adapters.erp.factory import erp_adapter
-from saps.adapters.erp.mock_posting import MockErpPostingAdapter
+from saps.adapters.erp.factory import erp_data_adapter, erp_posting_adapter
 from saps.adapters.extraction.dummy_extraction import DummyExtractionAdapter
 from saps.adapters.persistence.db import get_engine, session_factory
 from saps.adapters.persistence.matching_repository import SqlMatchingRepository
@@ -23,21 +22,13 @@ from saps.application.posting import PostingService, PostOutcome
 from saps.application.processing import FailedProcessingService, ProcessInvoiceService, ProcessOutcome
 from saps.config import Settings, get_settings
 from saps.domain.invoices import ExceptionCode, InvoiceStatus
-from saps.ports.erp_posting import ErpPostingPort
+from saps.ports.erp_posting import PostingRejectedError
 from saps.ports.extraction import ExtractionPort
 from saps.ports.job_queue import JobQueuePort
 
 log = logging.getLogger("saps.worker.matching")
 processing_log = logging.getLogger("saps.worker.processing")
 posting_log = logging.getLogger("saps.worker.posting")
-
-
-@lru_cache
-def posting_adapter(name: str) -> ErpPostingPort:
-    """Selected by ERP_POSTING_ADAPTER; only `mock` exists until MuleSoft (ADR-0013, DEC-064)."""
-    if name != "mock":
-        raise ValueError(f"Unknown ERP_POSTING_ADAPTER: {name}")
-    return MockErpPostingAdapter()
 
 
 @lru_cache
@@ -49,10 +40,11 @@ def extraction_adapter(name: str, fixtures_dir: Path) -> ExtractionPort:
 
 
 def load_adapters(settings: Settings) -> None:
-    """Build the adapters at worker start-up: broken fixtures stop the worker before any job (EC-04)."""
+    """Build the adapters at worker start-up: broken fixtures or missing MuleSoft settings stop the worker
+    before any job (SAPS-18 EC-04, SAPS-48 §3.8)."""
     extraction_adapter(settings.extraction_adapter, settings.fixtures_dir)
-    erp_adapter(settings.erp_adapter, settings.fixtures_dir)
-    posting_adapter(settings.erp_posting_adapter)
+    erp_data_adapter(settings)
+    erp_posting_adapter(settings)
 
 
 def _utc_now() -> datetime:
@@ -120,7 +112,7 @@ async def run_matching(
     """Lock the invoice, match it and commit; a stale or duplicate message changes nothing (SAPS-19 EC-03)."""
     settings = get_settings()
     started = time.perf_counter()
-    erp = erp_adapter(settings.erp_adapter, settings.fixtures_dir)
+    erp = erp_data_adapter(settings)
     tenant = await tenant_of(invoice_id, tenant_id)
     if tenant is None:
         log.info("matching_skipped", extra={"invoice_id": str(invoice_id)})
@@ -143,7 +135,7 @@ async def run_processing(
     settings = get_settings()
     started = time.perf_counter()
     extraction = extraction_adapter(settings.extraction_adapter, settings.fixtures_dir)
-    erp = erp_adapter(settings.erp_adapter, settings.fixtures_dir)
+    erp = erp_data_adapter(settings)
     tenant = await tenant_of(invoice_id, tenant_id)
     if tenant is None:
         processing_log.info("processing_skipped", extra={"invoice_id": str(invoice_id)})
@@ -185,8 +177,12 @@ async def run_posting(invoice_id: UUID, tenant_id: UUID | None = None) -> PostOu
     if tenant is None:
         posting_log.info("posting_skipped", extra={"invoice_id": str(invoice_id)})
         return None
-    port = posting_adapter(settings.erp_posting_adapter)
-    outcome = await PostingService(SqlPostingUnitOfWork(_sessions(tenant)), port, _utc_now).post(invoice_id)
+    port = erp_posting_adapter(settings)
+    service = PostingService(SqlPostingUnitOfWork(_sessions(tenant)), port, _utc_now)
+    try:
+        outcome = await service.post(invoice_id)
+    except PostingRejectedError:  # SAPS-48 BR-09: logged by the adapter; stays in Posting, not retried
+        return None
     if outcome is None:
         posting_log.info("posting_skipped", extra={"invoice_id": str(invoice_id)})
     elif outcome.held:  # DEC-070: a closed day; the release timer sends the job again

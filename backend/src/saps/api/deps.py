@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from saps.adapters.erp.factory import erp_adapter
+from saps.adapters.erp.factory import erp_data_adapter
 from saps.adapters.identity.oidc import OidcIdentityProvider
 from saps.adapters.persistence.approval_route_repository import SqlApprovalRouteRepository
 from saps.adapters.persistence.db import get_engine, session_factory, set_tenant
@@ -195,8 +195,7 @@ async def upload_service(
 
 def erp_data() -> ErpDataPort:
     """The ERP Data Port of the SAPS API: the company's GL accounts and cost centers (SAPS-50)."""
-    settings = get_settings()
-    return erp_adapter(settings.erp_adapter, settings.fixtures_dir)
+    return erp_data_adapter(get_settings())
 
 
 async def exception_service(

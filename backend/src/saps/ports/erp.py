@@ -1,10 +1,14 @@
-"""ERP Data Port (ADR-0001): purchase orders and goods receipts; dummy fixtures in the PoC, SAP later."""
+"""ERP Data Port (ADR-0001): POs, goods receipts and more; dummy fixtures or MuleSoft MCP Tools (ADR-0014)."""
 
 from collections.abc import Sequence
 from typing import Protocol
 
 from saps.domain.matching import GoodsReceiptLine, PurchaseOrder, PurchasingInfoRecord
 from saps.domain.non_po_review import AccountingValues
+
+
+class ErpUnavailableError(Exception):
+    """The ERP cannot be reached or gave an invalid answer (SAPS-48 BR-04): retried, or answered with 503."""
 
 
 class ErpDataPort(Protocol):
