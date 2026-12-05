@@ -1,0 +1,112 @@
+openapi: 3.1.0
+info:
+  title: Mock MuleSoft posting API
+  version: "0.1.0"
+  description: |
+    Invented posting API of the Mock MuleSoft (SAPS-48, ADR-0014, DEC-080). The MuleSoft Posting Adapter of the SAPS Worker
+    calls it; the Mock MuleSoft serves it under `/api` next to its MCP Tools (`mock-mulesoft.mcp-tools.yaml`).
+    Replaced when the MuleSoft team delivers the real API (MTG-20270301-16 Q1, Q2, Q4).
+  license:
+    name: Proprietary
+    url: https://github.com/jiri-nguyen/SAPS
+servers:
+  - url: http://localhost:8081/api
+    description: Mock MuleSoft in docker compose (`MULESOFT_API_URL`)
+security:
+  - bearerAuth: []
+tags:
+  - name: SupplierInvoices
+    description: Posting of supplier invoices to the ERP
+paths:
+  /v1/supplier-invoices:
+    post:
+      operationId: postSupplierInvoice
+      summary: Post a supplier invoice to the ERP
+      description: |
+        One call per invoice. The `Idempotency-Key` is the SAPS invoice ID: the same key always gives the same ERP document
+        (`201` the first time, `200` after that), so a retry after a lost answer posts nothing twice (SAPS-48 BR-08, EC-06).
+        The mock never rejects a posting; the real ERP answers `422` when it refuses one (BR-09).
+      tags: [SupplierInvoices]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: The SAPS invoice ID
+          schema: { type: string, minLength: 1, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupplierInvoice" }
+      responses:
+        "201":
+          description: Posted; the new ERP document
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingAnswer" }
+        "200":
+          description: Already posted with this key; the same ERP document
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingAnswer" }
+        "401":
+          description: Missing or wrong bearer token
+          content:
+            application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } }
+        "422":
+          description: The request is not valid, or the ERP refuses the posting
+          content:
+            application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: "`MULESOFT_TOKEN`; the real authentication is open (MTG-20270301-16 Q2)"
+  schemas:
+    Decimal:
+      type: string
+      pattern: '^-?\d+(\.\d+)?$'
+      description: Decimal as a string
+    SupplierInvoice:
+      type: object
+      required: [companyCode, currency, lines]
+      properties:
+        companyCode: { type: string, minLength: 1, maxLength: 20 }
+        vendorCode: { type: [string, "null"] }
+        invoiceNumber: { type: [string, "null"] }
+        invoiceDate: { type: [string, "null"], format: date }
+        currency: { type: string, example: USD }
+        subtotalAmount: { oneOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        taxAmount: { oneOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        totalAmount: { oneOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/SupplierInvoiceLine" }
+    SupplierInvoiceLine:
+      type: object
+      required: [lineNumber]
+      properties:
+        lineNumber: { type: integer }
+        poNumber: { type: [string, "null"] }
+        poLineNumber: { type: [integer, "null"] }
+        doNumber: { type: [string, "null"], description: The received lot the line was matched against (SAPS-51) }
+        quantity: { oneOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        unitPrice: { oneOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        lineAmount: { oneOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        glAccount: { type: [string, "null"], description: Non-PO invoices only (SAPS-50) }
+        costCenter: { type: [string, "null"], description: Non-PO invoices only (SAPS-50) }
+    PostingAnswer:
+      type: object
+      required: [documentNumber]
+      properties:
+        documentNumber: { type: string, example: MULE-3F9A0C12B4 }
+    Problem:
+      type: object
+      description: RFC 9457 problem details
+      required: [title, status]
+      properties:
+        type: { type: string, default: about:blank }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }

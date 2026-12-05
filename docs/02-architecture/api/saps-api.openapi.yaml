@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: SAPS API
-  version: "0.13.0"
+  version: "0.14.0"
   description: |
     HTTP API of Smart-AP-Suite, called by the SAPS Web App. Covers sign-in, invoice upload and mail intake, the exception queue,
     approval, posting to the ERP, notifications and matching settings.
@@ -356,6 +356,7 @@ paths:
         "412": { $ref: "#/components/responses/PreconditionFailed" }
         "422": { $ref: "#/components/responses/UnprocessableEntity" }
         "428": { $ref: "#/components/responses/PreconditionRequired" }
+        "503": { $ref: "#/components/responses/ErpUnavailable" }
         "500": { $ref: "#/components/responses/InternalError" }
 
   /v1/invoices/{invoiceId}/claim:
@@ -447,6 +448,7 @@ paths:
         "412": { $ref: "#/components/responses/PreconditionFailed" }
         "422": { $ref: "#/components/responses/UnprocessableEntity" }
         "428": { $ref: "#/components/responses/PreconditionRequired" }
+        "503": { $ref: "#/components/responses/ErpUnavailable" }
         "500": { $ref: "#/components/responses/InternalError" }
 
   /v1/invoices/{invoiceId}/approval:
@@ -794,7 +796,9 @@ paths:
     get:
       operationId: getAccountingValues
       summary: Valid GL accounts and cost centers of the caller's company
-      description: Read from the ERP (dummy ERP data until SAPS-48). Used for the accounting assignment of non-PO invoice lines (SAPS-50, DEC-074).
+      description: |
+        Read from the ERP through the ERP Data Port: the Dummy ERP Adapter or MuleSoft MCP Tools (SAPS-48), cached per company.
+        Used for the accounting assignment of non-PO invoice lines (SAPS-50, DEC-074). `503` when the ERP cannot be reached.
       tags: [Invoices]
       x-roles: [ACCOUNTING_MEMBER, ACCOUNTING_MANAGER]
       parameters:
@@ -806,6 +810,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AccountingValues" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/ErpUnavailable" }
         "500": { $ref: "#/components/responses/InternalError" }
 
   /v1/matching-settings:
@@ -1420,6 +1425,13 @@ components:
         application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } }
     ServiceUnavailable:
       description: The Identity Provider cannot be reached to refresh the session; try again (the session is kept)
+      content:
+        application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } }
+    ErpUnavailable:
+      description: |
+        The ERP cannot be reached through MuleSoft, or answered invalid data (SAPS-48 BR-06). Nothing is saved; try again in
+        a few minutes. For `updateInvoice` and `resolveInvoiceExceptions` only when a GL account or cost center of a non-PO
+        invoice is checked.
       content:
         application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } }
     InternalError:
