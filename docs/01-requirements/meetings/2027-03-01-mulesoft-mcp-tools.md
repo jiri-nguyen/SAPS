@@ -143,7 +143,7 @@ Proposed by the Solution Architect; D1 – D3 stated or confirmed by the Product
 |---|---|---|---|---|
 | A1 | Confirm or correct D1 – D3 and answer Q1 – Q8 | Product Owner (Customer) | TBD | done for D1 – D3 and Q6 – Q8; Q1 – Q5 open |
 | A2 | Apply the decisions to the decision log, scope, CON-03 and RSK-01 once confirmed | Solution Architect (our company) | 2027-03-01 | done |
-| A3 | ADR-0014 and the feature spec for SAPS-48 (mock MCP server, MCP adapter, local Ollama agent) | Solution Architect (our company) | after A2 | open |
+| A3 | ADR-0014 and the feature spec for SAPS-48 (mock MCP server, MCP adapter, local Ollama agent) | Solution Architect (our company) | after A2 | done: [ADR-0014](../../02-architecture/adr/0014-read-erp-data-through-mulesoft-mcp-tools.md) accepted, [SAPS-48](../../03-features/SAPS-48-mulesoft-erp-integration.md) spec approved |
 | A4 | Ask the MuleSoft team of the customer for the list of MCP Tools and APIs with their schemas | Product Owner (Customer) | TBD | open |
 
 ## 9. Open Questions
@@ -157,6 +157,7 @@ Proposed by the Solution Architect; D1 – D3 stated or confirmed by the Product
 | Q6 | Where does the mock MCP server live: a service in the product repository (docker compose, CI) or throwaway code in `spikes/`? | In the repository (`tools/mock-mulesoft/`), started by docker compose and used by CI, because the MCP adapter is tested against it | Solution Architect (our company) | — | answered: yes → DEC-082 |
 | Q7 | Does SAPS-48 include the MCP adapter of the Background Worker now, or only the mock server and the local agent? | Both: the mock server, the MCP adapter (read operations) behind a configuration value, the mock posting API and adapter, and the local agent; the Dummy ERP Adapter stays the default | Solution Architect (our company) | — | answered: yes → DEC-082 |
 | Q8 | Which Ollama model and which MCP client does the local agent use? | A small Python agent (Ollama client and MCP client) in the repository, with a model that supports tool calling (for example Qwen 2.5 7B or Llama 3.1 8B); the model is a setting | Solution Architect (our company) | — | answered: yes → DEC-081 |
+| Q9 | Until the "Posting failed" exception exists, what happens when the ERP rejects a posting (SAPS-48 spec Q2)? | The invoice stays in Posting, the error is logged, no retry; "Posting failed" becomes its own issue when the real rejection codes are known (DEC-064) | Product Owner (Customer) | — | answered: yes → [SAPS-48](../../03-features/SAPS-48-mulesoft-erp-integration.md) BR-09 |
 
 ## 10. Next Meeting
 - On demand.
