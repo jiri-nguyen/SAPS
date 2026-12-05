@@ -30,11 +30,13 @@ jobs:
           enable-cache: true
       - run: uv sync --frozen
       - name: Format
-        run: uv run ruff format --check .
+        run: uv run ruff format --check . ../tools
       - name: Lint
-        run: uv run ruff check .
+        run: uv run ruff check . ../tools
       - name: Type check
-        run: uv run mypy
+        run: |
+          uv run mypy
+          uv run mypy ../tools/mock-mulesoft/mock_mulesoft ../tools/erp-agent
       - name: Architecture rules (ADR-0001)
         run: uv run lint-imports
       - name: Tests (unit, integration with Testcontainers)
@@ -202,7 +204,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -b upload-jar -H "$origin" -X POST "$base/invoices/$ds01/confirmation")" = 404   # the final review is gone (DEC-063)
           curl -fsS -b upload-jar "$base/invoices/$ds01" | python3 -c 'import json, sys
           d = json.load(sys.stdin)
-          assert d["status"] == "POSTED" and d["erpDocumentNumber"].startswith("MOCK-") and d["postedAt"], d'
+          assert d["status"] == "POSTED" and d["erpDocumentNumber"].startswith("MULE-") and d["postedAt"], d'
       - name: Matching settings change the next matching run (SAPS-28, DS-18)
         run: |
           base=http://localhost:5173/v1
@@ -477,7 +479,7 @@ jobs:
           wait_for "$ds08" POSTED ""
           curl -fsS -b accept-jar "$base/invoices/$ds08" | python3 -c 'import json, sys
           d = json.load(sys.stdin)
-          assert d["erpDocumentNumber"].startswith("MOCK-") and d["postedAt"], d
+          assert d["erpDocumentNumber"].startswith("MULE-") and d["postedAt"], d
           assert (d["lines"][0]["glAccount"], d["lines"][0]["costCenter"]) == ("640000", "CC-1000"), d["lines"]'
           test "$(curl -s -o /dev/null -w '%{http_code}' -b accept-jar -H "$origin" -H 'Content-Type: application/json' -d '{"reason":"late"}' "$base/invoices/$ds08/rejection")" = 409   # a Posted invoice cannot be rejected
           # DS-29: non-PO below the threshold, posted right after the review
@@ -580,13 +582,35 @@ jobs:
           done
           curl -fsS -b route-member1-jar $base/invoices/$ds31 | python3 -c 'import json, sys
           d = json.load(sys.stdin)
-          assert d["status"] == "POSTED" and d["erpDocumentNumber"].startswith("MOCK-"), d
+          assert d["status"] == "POSTED" and d["erpDocumentNumber"].startswith("MULE-"), d
           levels = d["approvalRoute"]["levels"]
           assert [lvl["decision"]["decidedBy"]["displayName"] for lvl in levels] == [
               "Accounting Member 2", "Accounting Member 3", "Accounting Manager 1"], levels
           assert d["approvalRoute"]["currentLevel"] is None and d["canDecideApproval"] is False'
           # the approvers of level 1 were asked, the others were not asked yet at that time
           curl -fsS -b route-member2-jar $base/notifications | field '[n["type"] for n in d["items"]]' | grep -q APPROVAL_REQUESTED
+      - name: ERP through the Mock MuleSoft, 503 when it is down (SAPS-48)
+        run: |
+          web=http://localhost:5173
+          base=$web/v1
+          password="$(grep '^SEED_USER_PASSWORD=' .env | cut -d= -f2)"
+          # the earlier steps matched and posted through MCP Tools and the posting API (BR-01, BR-12)
+          docker compose logs worker | grep -q '"message": "erp_tool_called"'
+          docker compose logs worker | grep -q '"message": "posting_sent"'
+          docker compose logs api | grep -q '"message": "erp_tool_called"'   # the accounting values of the non-PO review
+          if docker compose logs worker api | grep -q '"message": "erp_auth_failed"'; then echo "erp_auth_failed logged"; exit 1; fi
+          # MCP and the posting API refuse a wrong token
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer wrong' -H 'Content-Type: application/json' -d '{}' http://localhost:8081/mcp)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer wrong' -H 'Content-Type: application/json' -d '{}' http://localhost:8081/api/v1/supplier-invoices)" = 401
+          # BR-06: the SAPS API answers 503 while MuleSoft is down. Company `my` has no cached accounting values yet (BR-07).
+          .github/scripts/sign-in.sh $web member1@my.example.com "$password" mule-my-jar > /dev/null
+          docker compose stop mock-mulesoft
+          answer="$(curl -s -w '\n%{http_code}' -b mule-my-jar "$base/accounting-values")"
+          test "$(echo "$answer" | tail -1)" = 503 || { echo "$answer"; exit 1; }
+          echo "$answer" | head -1 | grep -q 'The ERP cannot be reached'
+          docker compose start mock-mulesoft
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:8081/health && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b mule-my-jar "$base/accounting-values")" = 200
       - name: Keycloak realm with the demo companies (SAPS-43)
         run: |
           kc=http://localhost:8080

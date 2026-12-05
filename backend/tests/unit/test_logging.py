@@ -21,6 +21,7 @@ def test_configure_logging_installs_one_json_handler() -> None:
     assert len(root.handlers) == 1
     assert isinstance(root.handlers[0].formatter, JsonFormatter)
     assert root.level == logging.DEBUG
+    assert logging.getLogger("httpx2").level == logging.WARNING  # no line per MCP request (SAPS-48)
 
 
 def test_exception_is_included() -> None:
