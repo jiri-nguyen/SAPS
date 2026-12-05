@@ -143,7 +143,7 @@ Proposed by the Solution Architect; D1 – D3 stated or confirmed by the Product
 |---|---|---|---|---|
 | A1 | Confirm or correct D1 – D3 and answer Q1 – Q8 | Product Owner (Customer) | TBD | done for D1 – D3 and Q6 – Q8; Q1 – Q5 open |
 | A2 | Apply the decisions to the decision log, scope, CON-03 and RSK-01 once confirmed | Solution Architect (our company) | 2027-03-01 | done |
-| A3 | ADR-0014 and the feature spec for SAPS-48 (mock MCP server, MCP adapter, local Ollama agent) | Solution Architect (our company) | after A2 | done: [ADR-0014](../../02-architecture/adr/0014-read-erp-data-through-mulesoft-mcp-tools.md) proposed, [SAPS-48](../../03-features/SAPS-48-mulesoft-erp-integration.md) spec in draft |
+| A3 | ADR-0014 and the feature spec for SAPS-48 (mock MCP server, MCP adapter, local Ollama agent) | Solution Architect (our company) | after A2 | done: [ADR-0014](../../02-architecture/adr/0014-read-erp-data-through-mulesoft-mcp-tools.md) accepted, [SAPS-48](../../03-features/SAPS-48-mulesoft-erp-integration.md) spec approved |
 | A4 | Ask the MuleSoft team of the customer for the list of MCP Tools and APIs with their schemas | Product Owner (Customer) | TBD | open |
 
 ## 9. Open Questions

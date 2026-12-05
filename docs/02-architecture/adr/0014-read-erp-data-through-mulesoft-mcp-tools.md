@@ -1,7 +1,7 @@
 ---
 id: ADR-0014
 title: "ADR-0014: Read ERP data through MuleSoft MCP Tools and post through the MuleSoft API, with a Mock MuleSoft for development"
-status: proposed         # proposed | accepted | rejected | deprecated | superseded
+status: accepted         # proposed | accepted | rejected | deprecated | superseded
 date: 2027-03-01         # date of the latest status change
 owner: "Solution Architect / Tech Lead (our company)"
 deciders: ["Solution Architect / Tech Lead (our company)"]

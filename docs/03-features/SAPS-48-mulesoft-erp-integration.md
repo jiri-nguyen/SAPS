@@ -1,7 +1,7 @@
 ---
 id: "SAPS-48"
 title: "SAPS-48 — ERP integration through MuleSoft MCP Tools and API (mock MuleSoft)"
-status: in-review            # draft | in-review | approved | deprecated
+status: approved            # draft | in-review | approved | deprecated
 owner: "Claude Code (developer)"
 reviewers: ["Solution Architect / Tech Lead (our company)"]
 last_updated: 2027-03-01
