@@ -4,7 +4,7 @@ status: draft            # draft | in-review | approved | deprecated
 owner: "Solution Architect (our company)"
 reviewers: ["Tech Lead (TBD)"]
 last_updated: 2027-03-01
-related: [ADR-0001, ADR-0004, ADR-0007, CON-03, CON-06, DEC-026, SAPS-18, SAPS-27, SAPS-34, SAPS-35, SAPS-44]
+related: [ADR-0001, ADR-0004, ADR-0007, CON-03, CON-06, DEC-026, DEC-082, SAPS-18, SAPS-27, SAPS-34, SAPS-35, SAPS-44]
 ---
 
 # §11 Risks and Technical Debt
@@ -24,10 +24,10 @@ Probability and impact are the Solution Architect's assessment; reviewed at each
 
 | Field | Value |
 |---|---|
-| Description | The PoC uses dummy ERP fixtures shaped by our logical model ([data-model.md §4.2](../data-model.md#42-external-entities-read-through-ports-not-stored)). The real SAP ECC / S/4HANA data and the MuleSoft API contract are unknown ([CON-03](02-constraints.md)), so the ERP Data Port and matching may need changes after the PoC. |
+| Description | The PoC uses dummy ERP fixtures shaped by our logical model ([data-model.md §4.2](../data-model.md#42-external-entities-read-through-ports-not-stored)). The real SAP ECC / S/4HANA data and the contracts of the MuleSoft MCP Tools and the MuleSoft posting API are unknown ([CON-03](02-constraints.md)), so the ERP Data Port and matching may need changes after the PoC. The mock MuleSoft MCP server of SAPS-48 invents tool names and schemas ([DEC-082](../../01-requirements/decision-log.md#dec-082)). |
 | Probability | Medium |
 | Impact | Medium — rework of adapters and matching after the PoC; schedule of the next phase |
-| Mitigation | Keep ERP access behind the ERP Data Port ([ADR-0001](../adr/0001-isolate-extraction-and-erp-behind-ports.md)); keep fixtures close to standard SAP purchasing entities; request MuleSoft API specifications as early as possible after the PoC. |
+| Mitigation | Keep ERP access behind the ERP Data Port ([ADR-0001](../adr/0001-isolate-extraction-and-erp-behind-ports.md)); keep fixtures close to standard SAP purchasing entities; request the MuleSoft MCP Tool and API specifications as early as possible; keep the mock MuleSoft MCP server thin and replace its tools when the real list arrives. |
 | Contingency | Map SAP fields to the logical model inside the adapter; extend the model where needed. |
 | Owner | Solution Architect |
 | Status | open |

@@ -1,11 +1,11 @@
 ---
 title: Scope Statement
-version: "0.14"           # 1.0 = first customer-approved version
+version: "0.15"           # 1.0 = first customer-approved version
 status: draft            # draft | in-review | approved | deprecated
 owner: "Solution Architect (our company)"
 reviewers: ["Solution Architect (our company)", "Product Owner (Customer)"]
 last_updated: 2027-03-01
-related: [MTG-20261114, MTG-20261121, MTG-20261128, DEC-003, DEC-004, DEC-011, DEC-012, DEC-013, DEC-014, DEC-015, DEC-016, DEC-017, DEC-018, DEC-020, DEC-021, DEC-022, DEC-023, DEC-024, DEC-025, DEC-026, DEC-031, DEC-032, DEC-033, DEC-034, DEC-039, DEC-041, DEC-047, DEC-048, DEC-049, DEC-050, DEC-051, DEC-052, DEC-053, DEC-054, DEC-055, DEC-056, DEC-057, DEC-062, DEC-063, DEC-064, DEC-065, DEC-066, DEC-067, DEC-068, DEC-070, DEC-071, DEC-072, DEC-073, DEC-074, DEC-075, DEC-076, DEC-077, DEC-078, DEC-079, MTG-20270301, MTG-20270301-2, MTG-20270301-4, MTG-20270301-9, MTG-20270301-11, MTG-20270301-12, MTG-20270301-14, MTG-20270301-15]
+related: [MTG-20261114, MTG-20261121, MTG-20261128, DEC-003, DEC-004, DEC-011, DEC-012, DEC-013, DEC-014, DEC-015, DEC-016, DEC-017, DEC-018, DEC-020, DEC-021, DEC-022, DEC-023, DEC-024, DEC-025, DEC-026, DEC-031, DEC-032, DEC-033, DEC-034, DEC-039, DEC-041, DEC-047, DEC-048, DEC-049, DEC-050, DEC-051, DEC-052, DEC-053, DEC-054, DEC-055, DEC-056, DEC-057, DEC-062, DEC-063, DEC-064, DEC-065, DEC-066, DEC-067, DEC-068, DEC-070, DEC-071, DEC-072, DEC-073, DEC-074, DEC-075, DEC-076, DEC-077, DEC-078, DEC-079, MTG-20270301, MTG-20270301-2, MTG-20270301-4, MTG-20270301-9, MTG-20270301-11, MTG-20270301-12, MTG-20270301-14, MTG-20270301-15, DEC-080, DEC-081, MTG-20270301-16]
 ---
 
 # Scope Statement
@@ -60,7 +60,7 @@ All PoC items are priority Must (AS2, confirmed). Priorities of Phase 2 items fo
 | ID | Item | Description | Priority | Backlog epic | Source |
 |---|---|---|---|---|---|
 | SCP-IN-09 | Dummy ERP data | Dummy purchase orders, goods receipts and vendors replace the ERP in the PoC. Phase 2, until SCP-IN-15: the open PO list, goods receipts with DO numbers and purchasing info records PO dates, GL accounts and cost centers per company | Must | [SAPS-25](https://linear.app/jiringuyen/issue/SAPS-25) | [DEC-004](decision-log.md#dec-004); [DEC-067](decision-log.md#dec-067); [DEC-072](decision-log.md#dec-072); [DEC-074](decision-log.md#dec-074) |
-| SCP-IN-15 | ERP integration | Phase 2 (from SCP-OUT-02): purchase orders, goods receipts and vendors from SAP ECC or SAP S/4HANA through MuleSoft APIs / MuleSoft MCP Tools, instead of dummy ERP data | TBD ([MTG-20270301](meetings/2027-03-01-phase-2-kickoff.md) Q7) | [SAPS-48](https://linear.app/jiringuyen/issue/SAPS-48) | [DEC-048](decision-log.md#dec-048) |
+| SCP-IN-15 | ERP integration | Phase 2 (from SCP-OUT-02): purchase orders, goods receipts and vendors from SAP ECC or SAP S/4HANA through MuleSoft, instead of dummy ERP data. ERP data is read through MuleSoft MCP Tools; invoices are posted through the MuleSoft API | TBD ([MTG-20270301](meetings/2027-03-01-phase-2-kickoff.md) Q7) | [SAPS-48](https://linear.app/jiringuyen/issue/SAPS-48) | [DEC-048](decision-log.md#dec-048); [DEC-080](decision-log.md#dec-080) |
 | SCP-IN-17 | Posting results to the ERP or exporting them | Phase 2 (from SCP-OUT-08): invoices are posted to the ERP through MuleSoft automatically at the end of the workflow (status Posted); a mock posting answers "ok" until MuleSoft and the ERP exist | Must | [SAPS-49](https://linear.app/jiringuyen/issue/SAPS-49) | [DEC-048](decision-log.md#dec-048); [DEC-063](decision-log.md#dec-063), [DEC-064](decision-log.md#dec-064) |
 
 ### 3.3 Infrastructure & Environments
@@ -94,6 +94,7 @@ Quality requirements are specified in the [Non-Functional Requirements](nfr.md).
 | SCP-OUT-13 | GR-based invoice verification (delivery order / goods receipt reference on invoice lines) | **withdrawn** — moved into scope as SCP-IN-21 in Phase 2 ([DEC-048](decision-log.md#dec-048)) | [DEC-034](decision-log.md#dec-034) |
 | SCP-OUT-14 | Return an invoice for correction (back to Exception) at approval or final review | After the PoC; reject only in the PoC | [DEC-039](decision-log.md#dec-039) |
 | SCP-OUT-15 | Four-eyes rule (segregation of duties) at final review | After the PoC | [DEC-041](decision-log.md#dec-041) |
+| SCP-OUT-16 | AI agent features in the product (for example explaining an exception or suggesting an accounting assignment) | Not wanted; an AI agent with a local LLM (Ollama) is used only for development and demos | [DEC-081](decision-log.md#dec-081) |
 
 ## 5. Assumptions
 | # | Assumption | To be confirmed by | Status |
@@ -151,3 +152,4 @@ Scope-relevant questions are tracked and answered in the meeting minutes listed 
 | 0.12 | 2027-03-01 | Solution Architect (our company) | `[CR]` SCP-IN-06 approval only for non-trade PO and non-PO invoices; SCP-IN-03, -04, -09 changed (late PO, delayed invoice, PO date) | [DEC-071](decision-log.md#dec-071) to [DEC-073](decision-log.md#dec-073) |
 | 0.13 | 2027-03-01 | Solution Architect (our company) | `[CR]` SCP-IN-16 human review of non-PO invoices; SCP-IN-06, -09 changed | [DEC-074](decision-log.md#dec-074) to [DEC-076](decision-log.md#dec-076) |
 | 0.14 | 2027-03-01 | Solution Architect (our company) | `[CR]` SCP-IN-24 approval routes added; SCP-IN-06, -08 changed | [DEC-077](decision-log.md#dec-077) to [DEC-079](decision-log.md#dec-079) |
+| 0.15 | 2027-03-01 | Solution Architect (our company) | SCP-IN-15 detailed: ERP data through MuleSoft MCP Tools, posting through the MuleSoft API; SCP-OUT-16 added | [DEC-080](decision-log.md#dec-080), [DEC-081](decision-log.md#dec-081) |
