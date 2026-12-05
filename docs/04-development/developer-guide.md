@@ -4,7 +4,7 @@ status: draft            # draft | in-review | approved | deprecated
 owner: "Solution Architect / Tech Lead (our company)"
 reviewers: []
 last_updated: 2027-03-01
-related: [DEC-028, DEC-029, DEC-030, ADR-0001, ADR-0008, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0011, ADR-0012, SAPS-26, SAPS-44, SAPS-45, SAPS-46, SAPS-52]
+related: [DEC-028, DEC-029, DEC-030, ADR-0001, ADR-0008, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0011, ADR-0012, ADR-0014, SAPS-26, SAPS-44, SAPS-45, SAPS-46, SAPS-48, SAPS-52]
 ---
 
 # Developer Guide
@@ -84,6 +84,10 @@ uv run fastapi dev src/saps/api/main.py                      # SAPS API on :8000
 uv run dramatiq saps.worker.actors --processes 1 --threads 4   # SAPS Worker (second terminal)
 cd ../frontend && npm ci && npm run dev                        # SAPS Web App on :5173, proxies /v1 and /health
 ```
+Run this way, the SAPS API and the SAPS Worker use the dummy ERP adapters (the code defaults). To go through MuleSoft as in
+Docker Compose, also start `docker compose up -d mock-mulesoft` and set in `.env`: `ERP_ADAPTER=mulesoft-mcp`,
+`ERP_POSTING_ADAPTER=mulesoft-api`, `MULESOFT_MCP_URL=http://localhost:8081/mcp`, `MULESOFT_API_URL=http://localhost:8081/api`
+([SAPS-48](../03-features/SAPS-48-mulesoft-erp-integration.md)).
 
 ### 2.4 Verify the Setup
 - Demo companies ([SAPS-42](../03-features/SAPS-42-companies-and-demo-data.md)): the seed creates Demo Vietnam,
@@ -107,7 +111,7 @@ cd ../frontend && npm ci && npm run dev                        # SAPS Web App on
 - `cd backend && uv run pytest` and `cd frontend && npm test` — all tests pass.
 - Upload, extraction and matching ([SAPS-17](https://linear.app/jiringuyen/issue/SAPS-17), [SAPS-18](https://linear.app/jiringuyen/issue/SAPS-18), [SAPS-19](https://linear.app/jiringuyen/issue/SAPS-19)):
   as `member1@vn.example.com`, open **Upload invoices** and drop `backend/fixtures/ds-01/invoices/ds-01-trade-po.pdf`; the row shows the
-  progress, then Posting and Posted (a mock ERP document `MOCK-…` shows on the invoice detail in All invoices). Then upload `ds-15/invoices/ds-15-duplicate-scan.png` (same vendor and invoice number):
+  progress, then Posting and Posted (an ERP document `MULE-…` from the Mock MuleSoft shows on the invoice detail in All invoices; `MOCK-…` with the dummy adapters). Then upload `ds-15/invoices/ds-15-duplicate-scan.png` (same vendor and invoice number):
   Exception with EX9 and EX7 ([SAPS-23](https://linear.app/jiringuyen/issue/SAPS-23)).
   `ds-12-price-outside-tolerance.pdf` ends in Exception (EX6); any file outside the sample set,
   e.g. `ds-07/unregistered/ds-07-unknown-invoice.pdf`, ends in Exception (EX1). `docker compose logs worker` shows
@@ -128,8 +132,8 @@ cd ../frontend && npm ci && npm run dev                        # SAPS Web App on
   Without a route the default route applies (one level, any manager). An existing local Keycloak keeps its old realm: create the stack again
   (`docker compose down -v`) or import `deploy/keycloak/realm-saps.json` to get the new users.
 - Posting ([SAPS-49](../03-features/SAPS-49-straight-through-posting.md)): there is no final review and no Review queue any more. The whole demo chain:
-  `member1@vn.example.com` uploads DS-03 → `manager1@vn.example.com` approves → the invoice is Posted with a mock ERP document number
-  (`ERP_POSTING_ADAPTER=mock`). With a closed day in the processing calendar the invoice waits in Posting and is posted when the
+  `member1@vn.example.com` uploads DS-03 → `manager1@vn.example.com` approves → the invoice is Posted with an ERP document number
+  `MULE-…` from the Mock MuleSoft (`MOCK-…` with `ERP_POSTING_ADAPTER=mock`). With a closed day in the processing calendar the invoice waits in Posting and is posted when the
   calendar opens ([DEC-070](../01-requirements/decision-log.md#dec-070)); `docker compose logs worker` shows `posting_held`, `postings_released`, `invoice_posted`.
 - Matching settings ([SAPS-28](https://linear.app/jiringuyen/issue/SAPS-28), DS-18): as `member1@vn.example.com`, the menu has no **Matching settings**.
   As `manager1@vn.example.com`, open **Matching settings**: it shows 0.50 and 300.00 and who changed them last (`system` at first). Enter a price
@@ -166,6 +170,22 @@ cd ../frontend && npm ci && npm run dev                        # SAPS Web App on
   attachment is skipped (log `mail_skipped`); a mail with several attachments gives several invoices. Check the mailbox folders with any
   IMAP client on `localhost:3143` (user: the mailbox address, any password): `Processed` and `Skipped`.
   `MAIL_ADAPTER=none` stops the intake.
+- Mock MuleSoft ([SAPS-48](../03-features/SAPS-48-mulesoft-erp-integration.md), [ADR-0014](../02-architecture/adr/0014-read-erp-data-through-mulesoft-mcp-tools.md)):
+  the container `mock-mulesoft` (port 8081) stands in for MuleSoft. The SAPS Worker and the SAPS API read the ERP data through its
+  MCP Tools (`/mcp`) and post through its API (`/api/v1/supplier-invoices`), with the bearer token `MULESOFT_TOKEN`. It answers from the
+  same fixtures as the Dummy ERP Adapter, so every demo sample gives the same result. `docker compose logs worker` shows `erp_tool_called`
+  (tool, company, `duration_ms`) and `posting_sent`. Try the ERP being down: `docker compose stop mock-mulesoft`, then process an invoice
+  (the worker retries; EX1 after the last retry) or open the review of a non-PO invoice of a company whose accounting values are not cached
+  (the page says "The ERP cannot be reached. Try again in a few minutes."); `docker compose start mock-mulesoft` ends it. The contracts
+  are `docs/02-architecture/api/mock-mulesoft.mcp-tools.yaml` and `mock-mulesoft.openapi.yaml`; they are invented until the MuleSoft
+  team delivers the real ones. An existing `.env` copied from an older `.env.example` may still set `ERP_ADAPTER=dummy` and
+  `ERP_POSTING_ADAPTER=mock`: remove the two lines to use the Mock MuleSoft.
+- Local ERP Agent ([DEC-081](../01-requirements/decision-log.md#dec-081)): a developer tool that lets an LLM in Ollama answer questions
+  about the ERP data of one company through the MCP Tools of the Mock MuleSoft. It only reads, and it is not part of the product or CI.
+  Install Ollama (`brew install ollama`), run `ollama serve` and `ollama pull qwen2.5:7b` (about 5 GB; any Ollama model with tool calling
+  can be set in `OLLAMA_MODEL`), then, with the stack up:
+  `uv run --project backend python tools/erp-agent/erp_agent.py --company vn "Which goods receipts exist for the PO of DS-26?"`.
+  It prints each tool call and the answer; it stops after 5 rounds. Without Ollama it ends with "Start it with: ollama serve".
 - Sweeper ([SAPS-37](https://linear.app/jiringuyen/issue/SAPS-37)): `docker compose stop worker`, upload `ds-17-rejected-at-review.pdf` as
   `member1@vn.example.com` (it stays Uploaded), `docker compose exec redis redis-cli FLUSHALL` (the message is lost), `docker compose start worker`.
   After `SWEEPER_STUCK_AFTER_SECONDS` (60 s by default) the next tick sends it again: the invoice reaches Posted, its
@@ -179,7 +199,7 @@ SAPS/
 │   │   ├── domain/               # entities, invoice lifecycle, matching rules (no framework imports)
 │   │   ├── application/          # use cases: upload, resolve exception, approve, review, settings
 │   │   ├── ports/                # Extraction, ERP Data, Job Queue, File Storage ports (typing.Protocol)
-│   │   ├── adapters/             # dummy extraction, dummy ERP, Dramatiq queue, S3 storage, SQLAlchemy repositories
+│   │   ├── adapters/             # dummy extraction, dummy ERP, MuleSoft MCP and posting, Dramatiq queue, S3, SQLAlchemy
 │   │   ├── api/                  # FastAPI routers and Pydantic schemas
 │   │   ├── worker/               # Dramatiq actors, sweeper (APScheduler)
 │   │   └── config.py             # settings from environment (§6)
@@ -190,6 +210,9 @@ SAPS/
 │   ├── src/
 │   └── e2e/                      # Playwright tests DS-01 … DS-20
 ├── docs/                         # this documentation kit
+├── tools/
+│   ├── mock-mulesoft/            # Mock MuleSoft container: MCP Tools and posting API (SAPS-48)
+│   └── erp-agent/                # Local ERP Agent with Ollama, developer machine only (DEC-081)
 ├── spikes/                       # throwaway spike code
 ├── compose.yaml                  # 6 containers (local PoC)
 ├── deploy/seaweedfs/s3.json      # local test identity of SAPS File Storage
@@ -206,6 +229,7 @@ SAPS/
 | `api/` | HTTP layer | Thin: validate, call a use case, map the result |
 | `worker/` | Background jobs | Actors are idempotent: lock the invoice row, check status first ([ADR-0004](../02-architecture/adr/0004-process-invoices-in-background-worker.md) S2) |
 | `fixtures/` | Dummy data for the demo | One folder per demo scenario; files identified by SHA-256 |
+| `tools/` | Development tools outside the product | Run on the backend's Python environment; the `mcp` SDK is imported only here and by the MuleSoft MCP ERP Adapter (import-linter) |
 
 ## 4. Development Workflow
 
@@ -321,7 +345,13 @@ All settings are environment variables, read in `backend/src/saps/config.py`. `.
 | `PROCESS_INVOICE_MAX_RETRIES`, `PROCESS_INVOICE_MIN_BACKOFF_MS`, `PROCESS_INVOICE_MAX_BACKOFF_MS` | Retries and back-off of `process_invoice` before EX1 — defaults 5, 15000 and 300000 | `.env.example` |
 | `VITE_NOTIFICATION_POLL_SECONDS` | SAPS Web App polling interval for notifications — default 15 ([SAPS-24](../03-features/SAPS-24-in-app-notifications.md)) | `frontend/.env.example` |
 | `MAX_UPLOAD_SIZE_MB` | Maximum invoice file size — default 10 ([SAPS-17](../03-features/SAPS-17-invoice-upload.md)) | `.env.example` |
-| `EXTRACTION_ADAPTER`, `ERP_ADAPTER` | Port adapters — `dummy` in the PoC | `.env.example` |
+| `EXTRACTION_ADAPTER` | Extraction Port adapter — `dummy` | `.env.example` |
+| `ERP_ADAPTER` | ERP Data Port adapter: `dummy` (code default) or `mulesoft-mcp` (default in Docker Compose) ([SAPS-48](../03-features/SAPS-48-mulesoft-erp-integration.md)) | `compose.yaml`; `.env` may override |
+| `ERP_POSTING_ADAPTER` | ERP Posting Port adapter: `mock` (code default) or `mulesoft-api` (default in Docker Compose) | `compose.yaml`; `.env` may override |
+| `MULESOFT_MCP_URL`, `MULESOFT_API_URL` | MCP endpoint and posting API base URL of MuleSoft; required by the MuleSoft adapters (the SAPS Worker does not start without them) — the Mock MuleSoft in Docker Compose | `compose.yaml` |
+| `MULESOFT_TOKEN` | Bearer token of both MuleSoft channels; the Mock MuleSoft checks it | `.env.example` |
+| `MULESOFT_TIMEOUT_SECONDS`, `ACCOUNTING_VALUES_CACHE_SECONDS` | Timeout of one tool call or posting request, and how long the SAPS API and Worker keep the accounting values of a company — defaults 10 and 300 | `.env.example` |
+| `OLLAMA_HOST`, `OLLAMA_MODEL`, `ERP_AGENT_MCP_URL` | Local ERP Agent only (developer machine) — defaults `http://localhost:11434`, `qwen2.5:7b`, `http://localhost:8081/mcp` | `.env.example` |
 | `FIXTURES_DIR` | Dummy sample set and ERP data | `.env.example` |
 | `WEB_APP_ORIGIN` | Allowed `Origin` for state-changing requests (CSRF check) — `http://localhost:5173` locally | `.env.example` |
 | `SESSION_IDLE_TIMEOUT_MINUTES`, `SESSION_ABSOLUTE_TIMEOUT_HOURS` | Session timeouts — defaults 30 and 8 ([ADR-0008](../02-architecture/adr/0008-use-session-cookies-for-authentication.md)) | `.env.example` |
@@ -352,6 +382,7 @@ Strategy, levels and gates: [Test Strategy](../05-testing/test-strategy.md).
 | Integration | `cd backend && uv run pytest tests/integration` | Starts PostgreSQL with Testcontainers (Redis and SeaweedFS when features need them); skipped without Docker |
 | Coverage | `cd backend && uv run pytest --cov=saps --cov-report=term-missing` | Gate: ≥ 90 % on changed code |
 | Volume check | `cd backend && uv run pytest -m volume -s tests/integration/test_search_volume.py` | Not in the normal run: about 365,000 invoices of one company (one year); prints the time of the search with each filter and the plan of the default page ([SAPS-46](../03-features/SAPS-46-invoice-search.md) TS-07) |
+| Mock MuleSoft and Local ERP Agent | `cd backend && uv run pytest tests/integration/test_mock_mulesoft.py tests/unit/test_erp_agent.py` | The mock runs in the test process; `ruff` and `mypy` also check `../tools` |
 | Unit (frontend) | `cd frontend && npm test` | Vitest |
 | End-to-end | `docker compose up -d --build --wait && cd frontend && npx playwright test` | Demo scenarios DS-01 … DS-20; Playwright is added with the first feature UI |
 
@@ -387,6 +418,9 @@ Strategy, levels and gates: [Test Strategy](../05-testing/test-strategy.md).
 | Sign-in page shows "Your sign-in took too long…" right after signing in | The tokens are refused: issuer mismatch (`KEYCLOAK_PUBLIC_URL` differs from the URL in the browser), wrong client secret, or clocks differ (log `token_request_refused`) | Open the SAPS Web App at `WEB_APP_ORIGIN` and Keycloak at `KEYCLOAK_PUBLIC_URL`; keep `KEYCLOAK_CLIENT_SECRET` as at the realm import |
 | Every request answers 503 "Sign-in service not reachable" | Keycloak is down when a session needs a token refresh (every 5 minutes) | `docker compose ps keycloak`; the sessions are kept and work again when Keycloak is back |
 | `docker compose` says `Set SESSION_ENCRYPTION_KEY in .env` | The key is required (SAPS-44) | Generate one: `openssl rand -base64 32 \| tr '+/' '-_'` |
+| "The ERP cannot be reached. Try again in a few minutes." (503), or invoices end in EX1 with `ErpUnavailableError` | The Mock MuleSoft (or MuleSoft) is down or refuses the token: logs `erp_unavailable`, `erp_auth_failed`, `erp_tool_invalid` | `docker compose ps mock-mulesoft`; the same `MULESOFT_TOKEN` for all three containers; a tool result that fails its output schema means the contract changed |
+| The SAPS Worker stops at start with `MULESOFT_MCP_URL is required` or `MULESOFT_TOKEN is required` | A MuleSoft adapter is selected without its settings | Set the URL and token, or `ERP_ADAPTER=dummy` / `ERP_POSTING_ADAPTER=mock` |
+| An invoice stays in Posting, log `posting_rejected` | The ERP refused the posting (`422`); it is not retried, the sweeper re-sends it within its limit | Read the detail in the log; the "Posting failed" exception comes later (SAPS-48 BR-09) |
 | State-changing request returns 403 "The request origin is not allowed." | `Origin` header missing or different from `WEB_APP_ORIGIN` | Call the SAPS API through the SAPS Web App origin (`http://localhost:5173`); with curl add `-H "Origin: http://localhost:5173"` |
 
 ## 10. Command Cheat Sheet
@@ -398,6 +432,8 @@ Strategy, levels and gates: [Test Strategy](../05-testing/test-strategy.md).
 | Create a migration | `cd backend && uv run alembic revision --autogenerate -m "<description>"` |
 | Lint and format | `cd backend && uv run ruff format && uv run ruff check --fix && uv run mypy src` / `cd frontend && npm run lint` |
 | Regenerate API client | `cd frontend && npm run gen:api` |
+| Regenerate the Mock MuleSoft tool contract after changing a tool | `cd backend && PYTHONPATH=../tools/mock-mulesoft uv run python -m mock_mulesoft --dump-tools > ../docs/02-architecture/api/mock-mulesoft.mcp-tools.yaml` (a test compares them) |
+| Ask the ERP data with the Local ERP Agent | `uv run --project backend python tools/erp-agent/erp_agent.py --company vn "<question>"` (needs Ollama) |
 | Regenerate the dummy sample set after editing a fixture JSON | `cd backend && make fixtures` (commit JSON, files, manifest and schema) |
 | Try the non-trade PO checks ([SAPS-54](../03-features/SAPS-54-non-trade-po-checks.md)) | Upload `backend/fixtures/ds-27/…` (EX14 late PO) and `ds-28/…` (EX15 delayed invoice) as `member1@vn.example.com`; `ds-26/…` waits for the Accounting Manager, `ds-03/…` (trade) is posted without approval. The non-trade samples are dated for the demo of 2027-08-30; refresh them before a later demo (arc42 §11 TD-05) |
 | Try matching per received lot ([SAPS-51](../03-features/SAPS-51-trade-po-lot-matching.md)) | Upload `backend/fixtures/ds-21/…` to `ds-25/…` as `member1@vn.example.com`. Trade POs need `material_number` on their lines, goods receipts need `do_number`, prices come from `purchasing_info_records` (all in `<scenario>/erp/erp.json`, format in `backend/fixtures/README.md`) |

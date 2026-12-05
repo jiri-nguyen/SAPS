@@ -265,12 +265,12 @@ The questions to the Product Owner about the real MuleSoft stay in
 [MTG-20270301-16](../01-requirements/meetings/2027-03-01-mulesoft-mcp-tools.md) Q1 – Q5; they do not block this issue.
 
 ## 8. Documentation Checklist
-- [ ] API spec updated: `saps-api.openapi.yaml` 0.14.0, `mock-mulesoft.mcp-tools.yaml`, `mock-mulesoft.openapi.yaml`
-- [ ] Glossary: MuleSoft (renamed), MCP Tool, Mock MuleSoft, MuleSoft MCP ERP Adapter, MuleSoft Posting Adapter, Local ERP Agent
-- [ ] C4 L1 and L2: MuleSoft renamed; Mock MuleSoft container (L2); arc42 §3 interface table
-- [ ] arc42 §5: the new adapters
-- [ ] Developer Guide: Mock MuleSoft, adapter settings, Local ERP Agent with Ollama
-- [ ] Test strategy: CI smoke with the MuleSoft adapters
-- [ ] Notes in SAPS-49 (posting adapter) and SAPS-50 (`503` on the review)
-- [ ] Monitoring alert and runbook entry: not needed (no Phase 2 alerts)
-- [ ] Release notes entry: not needed (no release in Phase 2 yet)
+- [x] API spec updated: `saps-api.openapi.yaml` 0.14.0, `mock-mulesoft.mcp-tools.yaml`, `mock-mulesoft.openapi.yaml`
+- [x] Glossary: MuleSoft (renamed), MCP Tool, Mock MuleSoft, MuleSoft MCP ERP Adapter, MuleSoft Posting Adapter, Local ERP Agent
+- [x] C4 L1 and L2: MuleSoft renamed; Mock MuleSoft container (L2); arc42 §3 interface table
+- [x] arc42 §5: the new adapters
+- [x] Developer Guide: Mock MuleSoft, adapter settings, Local ERP Agent with Ollama
+- [x] Test strategy: CI smoke with the MuleSoft adapters
+- [x] Notes in SAPS-49 (posting adapter) and SAPS-50 (`503` on the review)
+- [x] Monitoring alert and runbook entry: not needed (no Phase 2 alerts)
+- [x] Release notes entry: not needed (no release in Phase 2 yet)

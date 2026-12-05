@@ -11,7 +11,7 @@ import type { Invoice } from "../api/invoices";
 import type { UserAccount } from "../api/session";
 import { canHandleExceptions } from "../auth/roles";
 import { href } from "../routing";
-import { errorMessage, isStale } from "./errors";
+import { errorMessage, isErpUnavailable, isStale } from "./errors";
 import {
   APPROVAL_REASON_LABEL,
   STATUS_LABEL,
@@ -84,7 +84,10 @@ export function InvoiceDetailPage({
       (values) => {
         if (active) setAccounting(values);
       },
-      () => undefined, // the selects stay empty; the confirmation names what is missing
+      (caught) => {
+        // the selects stay empty; the confirmation names what is missing. The ERP down is said at once (SAPS-48 BR-06).
+        if (active && isErpUnavailable(caught)) setError(errorMessage(caught));
+      },
     );
     return () => {
       active = false;

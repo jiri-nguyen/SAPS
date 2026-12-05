@@ -9,6 +9,13 @@ x-app-env: &app-env
   SYSTEM_DATABASE_URL: postgresql+psycopg://saps_system:${SYSTEM_DB_PASSWORD:-saps-system-local}@db:5432/${POSTGRES_DB:-saps}
   REDIS_URL: redis://redis:6379/0
   S3_ENDPOINT_URL: http://seaweedfs:8333
+  # ERP through MuleSoft (SAPS-48, ADR-0014): the stack and the CI smoke test use the Mock MuleSoft; `.env` may set
+  # ERP_ADAPTER=dummy and ERP_POSTING_ADAPTER=mock to go back to the dummy adapters.
+  ERP_ADAPTER: ${ERP_ADAPTER:-mulesoft-mcp}
+  ERP_POSTING_ADAPTER: ${ERP_POSTING_ADAPTER:-mulesoft-api}
+  MULESOFT_MCP_URL: http://mock-mulesoft:8081/mcp
+  MULESOFT_API_URL: http://mock-mulesoft:8081/api
+  MULESOFT_TOKEN: ${MULESOFT_TOKEN:-mulesoft-local}
 
 services:
   db:                      # SAPS Database
@@ -91,6 +98,19 @@ services:
       interval: 30s
       retries: 3
 
+  mock-mulesoft:           # Mock MuleSoft: invented MCP Tools (/mcp) and posting API (/api) from the Dummy ERP data (SAPS-48)
+    build:
+      context: ./tools/mock-mulesoft
+      additional_contexts:
+        backend: ./backend
+    environment:
+      MULESOFT_TOKEN: ${MULESOFT_TOKEN:-mulesoft-local}
+    ports: ["8081:8081"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/health')"]
+      interval: 5s
+      retries: 20
+
   api:                     # SAPS API
     build: ./backend
     env_file: [{ path: .env, required: false }]
@@ -108,6 +128,7 @@ services:
       redis: { condition: service_healthy }
       seaweedfs: { condition: service_healthy }
       keycloak: { condition: service_healthy }
+      mock-mulesoft: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"]
       interval: 5s
@@ -138,6 +159,7 @@ services:
       api: { condition: service_healthy }
       redis: { condition: service_healthy }
       mail: { condition: service_healthy }
+      mock-mulesoft: { condition: service_healthy }
 
   web:                     # SAPS Web App
     build: ./frontend

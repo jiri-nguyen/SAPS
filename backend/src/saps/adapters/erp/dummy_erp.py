@@ -172,6 +172,14 @@ class ErpCatalogue:
     def purchase_order_count(self) -> int:
         return len(self._orders)
 
+    @property
+    def po_numbers(self) -> list[str]:
+        return sorted(self._orders)
+
+    @property
+    def pir_keys(self) -> list[tuple[str, str]]:
+        return sorted({(pir.vendor_code, pir.material_number) for pir in self._pirs})
+
     def purchase_orders(self, po_numbers: Sequence[str]) -> dict[str, PurchaseOrder]:
         return {n: self._orders[n] for n in po_numbers if n in self._orders}
 
@@ -225,6 +233,15 @@ class DummyErpAdapter:
 
     def purchase_order_count(self, company_code: str) -> int:
         return self._catalogue(company_code).purchase_order_count
+
+    @property
+    def company_codes(self) -> list[str]:
+        """The demo companies with ERP data; the Mock MuleSoft serves the same (SAPS-48 BR-10)."""
+        return sorted(self._catalogues)
+
+    def catalogue(self, company_code: str) -> ErpCatalogue:
+        """The company's catalogue, empty for a company without demo ERP data (SAPS-42 EC-03)."""
+        return self._catalogue(company_code)
 
     async def get_purchase_orders(
         self, company_code: str, po_numbers: Sequence[str]

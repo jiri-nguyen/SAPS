@@ -32,3 +32,5 @@ def configure_logging(level: str = "INFO") -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
+    for noisy in ("httpx2", "mcp"):  # one line per MCP request otherwise (SAPS-48); warnings still show
+        logging.getLogger(noisy).setLevel(max(logging.WARNING, root.level))

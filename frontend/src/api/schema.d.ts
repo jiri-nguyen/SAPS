@@ -514,7 +514,8 @@ export interface paths {
         };
         /**
          * Valid GL accounts and cost centers of the caller's company
-         * @description Read from the ERP (dummy ERP data until SAPS-48). Used for the accounting assignment of non-PO invoice lines (SAPS-50, DEC-074).
+         * @description Read from the ERP through the ERP Data Port: the Dummy ERP Adapter or MuleSoft MCP Tools (SAPS-48), cached per company.
+         *     Used for the accounting assignment of non-PO invoice lines (SAPS-50, DEC-074). `503` when the ERP cannot be reached.
          */
         get: operations["getAccountingValues"];
         put?: never;
@@ -1078,6 +1079,19 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /**
+         * @description The ERP cannot be reached through MuleSoft, or answered invalid data (SAPS-48 BR-06). Nothing is saved; try again in
+         *     a few minutes. For `updateInvoice` and `resolveInvoiceExceptions` only when a GL account or cost center of a non-PO
+         *     invoice is checked.
+         */
+        ErpUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Unexpected server error */
         InternalError: {
             headers: {
@@ -1432,6 +1446,7 @@ export interface operations {
             422: components["responses"]["UnprocessableEntity"];
             428: components["responses"]["PreconditionRequired"];
             500: components["responses"]["InternalError"];
+            503: components["responses"]["ErpUnavailable"];
         };
     };
     claimInvoice: {
@@ -1537,6 +1552,7 @@ export interface operations {
             422: components["responses"]["UnprocessableEntity"];
             428: components["responses"]["PreconditionRequired"];
             500: components["responses"]["InternalError"];
+            503: components["responses"]["ErpUnavailable"];
         };
     };
     decideInvoiceApproval: {
@@ -1960,6 +1976,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             500: components["responses"]["InternalError"];
+            503: components["responses"]["ErpUnavailable"];
         };
     };
     getMatchingSettings: {

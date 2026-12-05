@@ -9,7 +9,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from saps.ports.erp import ErpUnavailableError
+
 PROBLEM_JSON = "application/problem+json"
+ERP_UNAVAILABLE = "The ERP cannot be reached. Try again in a few minutes."
 log = logging.getLogger("saps.api")
 
 
@@ -50,6 +53,12 @@ async def _validation_error(_: Request, exc: Exception) -> JSONResponse:
     return problem(HTTPStatus.BAD_REQUEST, "The request is not valid.", errors)
 
 
+async def _erp_unavailable(request: Request, exc: Exception) -> JSONResponse:
+    """SAPS-48 BR-06: the ERP Data Port failed; the transaction was rolled back, nothing is saved."""
+    log.warning("erp_unavailable_answered", extra={"path": request.url.path, "error": str(exc)})
+    return problem(HTTPStatus.SERVICE_UNAVAILABLE, ERP_UNAVAILABLE)
+
+
 async def _unexpected_error(request: Request, exc: Exception) -> JSONResponse:
     """Any other error: 500 problem+json without internal details; the details go to the log."""
     log.error("unhandled_error", exc_info=exc, extra={"path": request.url.path, "method": request.method})
@@ -59,4 +68,5 @@ async def _unexpected_error(request: Request, exc: Exception) -> JSONResponse:
 def install_problem_handlers(app: FastAPI) -> None:
     app.add_exception_handler(StarletteHTTPException, _http_exception)
     app.add_exception_handler(RequestValidationError, _validation_error)
+    app.add_exception_handler(ErpUnavailableError, _erp_unavailable)
     app.add_exception_handler(Exception, _unexpected_error)

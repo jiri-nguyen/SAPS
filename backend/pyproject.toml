@@ -14,6 +14,8 @@ dependencies = [
     "fastapi[standard]>=0.164.0",
     "httpx>=0.28.1",
     "joserfc>=1.8.0",
+    "jsonschema>=4.26.0",
+    "mcp>=2.3.0",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.3",
     "sqlalchemy[asyncio]>=2.1.9",
@@ -57,6 +59,7 @@ disallow_untyped_decorators = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["../tools/mock-mulesoft", "../tools/erp-agent"]  # SAPS-48: the Mock MuleSoft and the Local ERP Agent
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra -m 'not volume'"
@@ -66,7 +69,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["saps"]
+source = ["saps", "mock_mulesoft", "erp_agent"]
 branch = true
 
 [tool.importlinter]
@@ -77,19 +80,27 @@ include_external_packages = true
 name = "Domain does not depend on outer layers or frameworks (ADR-0001)"
 type = "forbidden"
 source_modules = ["saps.domain"]
-forbidden_modules = ["saps.application", "saps.adapters", "saps.api", "saps.worker", "fastapi", "sqlalchemy", "dramatiq", "boto3"]
+forbidden_modules = ["saps.application", "saps.adapters", "saps.api", "saps.worker", "fastapi", "sqlalchemy", "dramatiq", "boto3", "mcp"]
 
 [[tool.importlinter.contracts]]
 name = "Application depends only on domain and ports (ADR-0001)"
 type = "forbidden"
 source_modules = ["saps.application"]
-forbidden_modules = ["saps.adapters", "saps.api", "saps.worker", "fastapi", "sqlalchemy", "dramatiq", "boto3"]
+forbidden_modules = ["saps.adapters", "saps.api", "saps.worker", "fastapi", "sqlalchemy", "dramatiq", "boto3", "mcp"]
 
 [[tool.importlinter.contracts]]
 name = "Ports contain no implementations (ADR-0001)"
 type = "forbidden"
 source_modules = ["saps.ports"]
 forbidden_modules = ["saps.adapters", "saps.api", "saps.worker"]
+
+[[tool.importlinter.contracts]]
+name = "Only the MuleSoft MCP ERP Adapter calls MCP Tools (ADR-0014, SAPS-48 TS-14)"
+type = "forbidden"
+source_modules = ["saps"]
+forbidden_modules = ["mcp"]
+ignore_imports = ["saps.adapters.erp.mulesoft_mcp -> mcp"]
+allow_indirect_imports = true
 
 [dependency-groups]
 dev = [
@@ -105,4 +116,6 @@ dev = [
     "reportlab>=5.1.0",
     "ruff>=0.17.5",
     "testcontainers[postgres]>=4.15.0",
+    "types-jsonschema>=4.26.0.20261006",
+    "types-pyyaml>=6.0.12.20261122",
 ]
