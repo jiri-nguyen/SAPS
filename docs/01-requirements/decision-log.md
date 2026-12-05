@@ -4,7 +4,7 @@ status: draft            # draft | in-review | approved
 owner: "Solution Architect (our company)"
 reviewers: ["PM (TBD)"]
 last_updated: 2027-03-01
-related: [MTG-20261114, MTG-20261121, MTG-20261128, MTG-20261205, MTG-20261208, MTG-20261210, MTG-20261211, MTG-20261214]
+related: [MTG-20261114, MTG-20261121, MTG-20261128, MTG-20261205, MTG-20261208, MTG-20261210, MTG-20261211, MTG-20261214, MTG-20270301-16]
 ---
 
 # Decision Log
@@ -91,6 +91,9 @@ related: [MTG-20261114, MTG-20261121, MTG-20261128, MTG-20261205, MTG-20261208, 
 | [DEC-077](#dec-077) | 2027-03-01 | [CR] Approval routes with up to 5 levels per company | Scope | confirmed |
 | [DEC-078](#dec-078) | 2027-03-01 | How an invoice goes through its approval route | Business | confirmed |
 | [DEC-079](#dec-079) | 2027-03-01 | Approval route changes and the default route | Business | confirmed |
+| [DEC-080](#dec-080) | 2027-03-01 | Read ERP data through MuleSoft MCP Tools, post through the MuleSoft API | Technical | confirmed |
+| [DEC-081](#dec-081) | 2027-03-01 | Local AI agent with Ollama for development and demos only | Scope | confirmed |
+| [DEC-082](#dec-082) | 2027-03-01 | SAPS-48 starts with a mock MuleSoft MCP server and posting API | Project | confirmed |
 
 ## 2. Decisions
 
@@ -2021,3 +2024,90 @@ decide another level of the same invoice (detail for the SAPS-55 spec).
 not chosen.
 
 **Consequences & follow-ups:** None.
+
+### DEC-080
+**Read ERP data through MuleSoft MCP Tools, post through the MuleSoft API**
+
+| Field | Value |
+|---|---|
+| Date | 2027-03-01 |
+| Category | Technical |
+| Status | confirmed |
+| Decided by | Product Owner (Customer), on a proposal by the Solution Architect (our company) |
+| Source | [MTG-20270301-16](meetings/2027-03-01-mulesoft-mcp-tools.md) D1 |
+| Impacts | [SAPS-48](https://linear.app/jiringuyen/issue/SAPS-48); [SCP-IN-15](scope.md); [CON-03](../02-architecture/arc42/02-constraints.md); [ADR-0013](../02-architecture/adr/0013-post-invoices-through-an-erp-posting-port.md) |
+| Supersedes / Superseded by | Refines [DEC-004](#dec-004) and [DEC-048](#dec-048) ("MuleSoft APIs or MuleSoft MCP Tools") |
+
+**Context:** The ERP integration uses MuleSoft. MuleSoft MCP Tools are preferred; an operation of the business flow that
+should not use an MCP Tool uses a MuleSoft API.
+
+**Decision:**
+- These operations read ERP data through **MuleSoft MCP Tools**: purchase orders, goods receipt lines, purchasing info
+  records and accounting values (GL accounts, cost centers).
+- Posting an invoice uses the **MuleSoft API**.
+- Each operation has one fixed channel. There is no fallback between MCP Tools and APIs, and the channel is not a setting.
+- The system calls MCP Tools as a plain client, without an LLM, so matching and posting stay deterministic.
+- Every MuleSoft MCP Tool declares an output schema and returns structured content (stated by the Product Owner).
+
+**Rationale:** The read operations are safe to repeat. Posting writes to the ledger and needs exactly once
+([ADR-0013](../02-architecture/adr/0013-post-invoices-through-an-erp-posting-port.md)): an API has an explicit contract for
+the idempotency key and for errors that may be retried. A tool that writes accounting documents is also a governance risk
+when the MCP server is shared with AI agents.
+
+**Consequences & follow-ups:** ADR-0014 records the adapters. The list of tools and APIs with their schemas comes from
+the MuleSoft team of the customer ([MTG-20270301-16](meetings/2027-03-01-mulesoft-mcp-tools.md) Q1).
+
+### DEC-081
+**Local AI agent with Ollama for development and demos only**
+
+| Field | Value |
+|---|---|
+| Date | 2027-03-01 |
+| Category | Scope |
+| Status | confirmed |
+| Decided by | Product Owner (Customer) |
+| Source | [MTG-20270301-16](meetings/2027-03-01-mulesoft-mcp-tools.md) D2 |
+| Impacts | [SCP-OUT-16](scope.md); [SAPS-48](https://linear.app/jiringuyen/issue/SAPS-48) |
+| Supersedes / Superseded by | — |
+
+**Context:** The Product Owner asked whether an AI agent can call the MCP Tools on a local machine. The Solution Architect
+listed possible product features (explain an exception, suggest a GL account and cost center, free questions about POs).
+
+**Decision:**
+- On a local machine, an AI agent with an **LLM running locally with Ollama** may call the read MCP Tools.
+- It is a tool for development and demos. It is not part of the product.
+- AI agent features in the product are out of scope (SCP-OUT-16).
+
+**Rationale:** Stated by the Product Owner. With a local LLM no ERP data leaves the machine; the read tools cannot change
+ERP data.
+
+**Consequences & follow-ups:** The agent, its model and its MCP client are part of SAPS-48 ([MTG-20270301-16](meetings/2027-03-01-mulesoft-mcp-tools.md) Q8).
+
+### DEC-082
+**SAPS-48 starts with a mock MuleSoft MCP server and posting API**
+
+| Field | Value |
+|---|---|
+| Date | 2027-03-01 |
+| Category | Project |
+| Status | confirmed |
+| Decided by | Product Owner (Customer); placement and content of SAPS-48 by the Solution Architect (our company) |
+| Source | [MTG-20270301-16](meetings/2027-03-01-mulesoft-mcp-tools.md) D3, Q6, Q7 |
+| Impacts | [SAPS-48](https://linear.app/jiringuyen/issue/SAPS-48); [SCP-IN-09](scope.md); [SCP-IN-15](scope.md) |
+| Supersedes / Superseded by | — |
+
+**Context:** MuleSoft and the ERP are still not available ([DEC-064](#dec-064)).
+
+**Decision:**
+- SAPS-48 starts now with:
+  - a **mock MuleSoft MCP server** with the read tools, serving the dummy ERP data, so the demo samples keep their results;
+  - a **mock MuleSoft posting API**;
+  - an **MCP adapter** behind the ERP Data Port and an **HTTP adapter** behind the ERP Posting Port, chosen by configuration;
+  - the local Ollama agent of [DEC-081](#dec-081).
+- The mock services live in the repository (`tools/mock-mulesoft/`), run in docker compose and are used by CI.
+- The Dummy ERP Adapter and the mock posting adapter stay the default.
+
+**Rationale:** The adapters can be built and tested before MuleSoft exists. The tool names and schemas of the mock are
+invented, so it stays thin and is replaced when the real list arrives (risk noted in [RSK-01](../02-architecture/arc42/11-risks-and-technical-debt.md#rsk-01)).
+
+**Consequences & follow-ups:** ADR-0014 and the feature spec for SAPS-48.
