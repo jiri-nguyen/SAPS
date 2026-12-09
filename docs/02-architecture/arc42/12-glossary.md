@@ -4,7 +4,7 @@ status: draft            # draft | in-review | approved | deprecated
 owner: "Solution Architect (our company)"
 reviewers: ["BA (TBD)", "Tech Lead (TBD)"]
 last_updated: 2027-03-01
-related: [MTG-20261114, MTG-20261121, MTG-20261128, DEC-012, DEC-015, DEC-033, DEC-055, DEC-080, DEC-081, DEC-082, SAPS-45, SAPS-48, ADR-0014, ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006]
+related: [MTG-20261114, MTG-20261121, MTG-20261128, DEC-012, DEC-015, DEC-033, DEC-055, DEC-080, DEC-081, DEC-082, SAPS-45, SAPS-48, ADR-0014, ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, DEC-083, DEC-084, DEC-085, DEC-086, ADR-0016, ADR-0017]
 ---
 
 # §12 Glossary
@@ -19,7 +19,7 @@ related: [MTG-20261114, MTG-20261121, MTG-20261128, DEC-012, DEC-015, DEC-033, D
 | 1-way matching | Validation of a non-PO invoice without a PO. In the PoC there are no automated checks: the invoice goes directly to an Accounting Member for manual review. | Đối chiếu 1 chiều | — |
 | 2-way matching | Line-level comparison of a non-trade PO invoice with its purchase order: unit price within the price tolerance, quantity not above the PO quantity not yet invoiced. | Đối chiếu 2 chiều | — |
 | 3-way matching | Line-level comparison of a trade PO invoice with its purchase order and goods receipts: unit price within the price tolerance, quantity not above the received-not-invoiced quantity. | Đối chiếu 3 chiều | — |
-| Accounting Manager | Customer staff member who sets the approval routes, approves invoices as the approver of a level or as a fallback, and sets the settings and the calendar of the company. | Kế toán trưởng / Trưởng phòng kế toán | Approver, manager |
+| Accounting Manager | Customer staff member who sets the approval routes, approves invoices as the approver of a level or as a fallback, sets the settings and the calendar of the company, and manages its Accounting Members and supplier contacts; the role is granted by a Platform Admin ([DEC-087](../../01-requirements/decision-log.md#dec-087)). | Kế toán trưởng / Trưởng phòng kế toán | Approver, manager |
 | Accounting Member | Customer staff member who uploads invoices, reviews and updates exceptions manually, and checks the final result. | Nhân viên kế toán | Accountant, AP clerk |
 | Accounts Payable | The process and ledger for amounts the company owes its vendors. | Công nợ phải trả | Payables |
 | Approval | A decision (approve or reject) on one level of an invoice's approval route, for an invoice that needs approval (above the approval threshold, or a delayed non-PO invoice). Entity `Approval` ([data model](../data-model.md#approval)). | Phê duyệt | Sign-off |
@@ -79,11 +79,20 @@ related: [MTG-20261114, MTG-20261121, MTG-20261128, DEC-012, DEC-015, DEC-033, D
 | Inbound mail | A mail read from a company mailbox; one record per mail makes the import exactly-once. Entity `InboundMail` ([SAPS-45](../../03-features/SAPS-45-mailbox-intake.md)). | Thư đến | Email record |
 | Intake channel | How an invoice entered the system: `UPLOAD` by a user or `MAIL` from a company mailbox. | Kênh tiếp nhận | — |
 | Mailbox | The e-mail address of a company where vendors send invoices; the mailbox sets the company of the invoices ([DEC-055](../../01-requirements/decision-log.md#dec-055)). | Hộp thư | Inbox |
-| Tenant | A customer company served by Smart-AP-Suite; its data is separated from other tenants. The PoC has one tenant ([ADR-0007](../adr/0007-prepare-data-model-for-tenants.md)). | Khách hàng thuê bao | Client, customer |
+| Tenant | A customer company served by Smart-AP-Suite; its data is separated from other tenants. The PoC has one tenant ([ADR-0007](../adr/0007-prepare-data-model-for-tenants.md)). Status Onboarding, Active or Suspended ([DEC-083](../../01-requirements/decision-log.md#dec-083)). In the user interface: "company". | Khách hàng thuê bao | Client, customer |
 | Trade PO invoice | Invoice whose PO number starts with `0`; processed with 3-way matching. Usually for goods for resale or production. | Hóa đơn PO thương mại | Direct PO invoice |
-| User account | Sign-in identity of an Accounting Member or Accounting Manager. Entity `UserAccount`. | Tài khoản người dùng | Login |
+| User account | Sign-in identity of a person (employee or supplier contact), identified by the Keycloak issuer and subject and, for employees, the Global ID. Access comes from memberships, not from the account. Entity `UserAccount`. | Tài khoản người dùng | Login |
 | User session | A signed-in browser session, identified by the HttpOnly cookie `saps_session`. Entity `UserSession` ([ADR-0008](../adr/0008-use-session-cookies-for-authentication.md)). | Phiên đăng nhập | Login session |
 | Vendor | Supplier that issues invoices; read from the ERP through the ERP Data Port. | Nhà cung cấp | Supplier |
+| Platform Admin | Group IT staff member who registers companies, manages their Accounting Managers, switches companies to Active (go-live) and suspends them; sees no invoice data and holds no membership. Granted in Keycloak ([DEC-087](../../01-requirements/decision-log.md#dec-087), [ADR-0017](../adr/0017-authorize-users-with-platform-managed-managers.md)). | Quản trị nền tảng | Super admin, system admin |
+| Supplier User | Role of a supplier contact: a person of a vendor who signs in to see the invoices of that vendor and ask the accounting team questions, in each company it is invited to. After Phase 2 ([DEC-086](../../01-requirements/decision-log.md#dec-086)). | Người dùng nhà cung cấp | Vendor user, supplier portal user |
+| Membership | The link between a user account and a company with one role (and a vendor for a Supplier User); status Invited, Active or Deactivated. Entity `Membership` ([ADR-0017](../adr/0017-authorize-users-with-platform-managed-managers.md)). | Tư cách thành viên | Assignment, user role |
+| Invitation | A pending membership for an e-mail address, matched at the first sign-in. Entity `Invitation` ([ADR-0017](../adr/0017-authorize-users-with-platform-managed-managers.md)). | Lời mời | — |
+| Group Authenticator | The group's common sign-in service where employees authenticate with Global ID or e-mail address and password; brokered by Keycloak through OpenID Connect or SAML ([DEC-084](../../01-requirements/decision-log.md#dec-084)). | Hệ thống xác thực tập đoàn | Group IdP, SSO |
+| Global ID | Unchangeable identifier of an employee in the Group Authenticator; the key that links an employee to a user account ([DEC-084](../../01-requirements/decision-log.md#dec-084)). | Global ID | Employee number |
+| Company switcher | Control in the SAPS Web App with which a supplier contact with several memberships selects the active company ([DEC-086](../../01-requirements/decision-log.md#dec-086)). | Chuyển công ty | Tenant picker |
+| Permission | A named right such as `invoice.approve`; each role has a fixed set ([ADR-0017](../adr/0017-authorize-users-with-platform-managed-managers.md)). Operations declare their permissions in `x-permissions`. | Quyền | Privilege, scope |
+| Access audit log | Record of every change of a company, membership, invitation or role ([NFR-SEC-002](../../01-requirements/nfr.md#nfr-sec-002)). Entity `AccessAuditEvent`. | Nhật ký thay đổi quyền | Security log |
 
 ## 12.2 Architecture Element Names
 | Name | C4 type | Description | Appears in |

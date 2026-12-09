@@ -18,6 +18,7 @@ Probability and impact are the Solution Architect's assessment; reviewed at each
 | [RSK-01](#rsk-01) | Real SAP / MuleSoft data differs from the dummy data model | Medium | Medium | Solution Architect | open |
 | [RSK-02](#rsk-02) | The multi-tenancy model chosen after the PoC requires major changes | Medium | High | Solution Architect | open |
 | [RSK-03](#rsk-03) | Mail attachments are not scanned for malware in Phase 2 | Medium | Medium | Solution Architect | open |
+| [RSK-04](#rsk-04) | A leaver disabled in the Group Authenticator keeps an open SAPS session | Medium | Medium | Solution Architect | open |
 
 ### RSK-01
 **Real SAP / MuleSoft data differs from the dummy data model**
@@ -61,6 +62,20 @@ Probability and impact are the Solution Architect's assessment; reviewed at each
 | Status | open |
 | Source | [ADR-0012](../adr/0012-read-invoice-mailboxes-through-a-mail-port.md) |
 
+### RSK-04
+**A leaver disabled in the Group Authenticator keeps an open SAPS session**
+
+| Field | Value |
+|---|---|
+| Description | Keycloak brokers the Group Authenticator ([ADR-0016](../adr/0016-broker-the-group-authenticator-and-host-supplier-accounts.md)). A refresh at Keycloak does not ask the Group Authenticator again, so a user disabled there keeps the Keycloak and SAPS sessions until they time out. Whether the Group Authenticator supports back-channel logout or SAML single logout is not known ([MTG-20270301-17](../../01-requirements/meetings/2027-03-01-identity-and-access.md) Q1). |
+| Probability | Medium |
+| Impact | Medium — a leaver can still read and change invoice data of the company until the session ends |
+| Mitigation | Use back-channel logout or single logout if the Group Authenticator supports it; otherwise limit the Keycloak session of brokered users to the SAPS absolute session timeout; the Accounting Manager deactivates the membership, which ends the SAPS sessions at the next request ([ADR-0017](../adr/0017-authorize-users-with-platform-managed-managers.md)). |
+| Contingency | A Platform Admin ends the user's sessions in Keycloak (back-channel logout to the SAPS API). |
+| Owner | Solution Architect |
+| Status | open |
+| Source | [MTG-20270301-17](../../01-requirements/meetings/2027-03-01-identity-and-access.md) R9 |
+
 ## 11.2 Technical Debt
 
 | ID | Title | Impact | Remediation effort | Status |
@@ -70,6 +85,7 @@ Probability and impact are the Solution Architect's assessment; reviewed at each
 | [TD-03](#td-03) | No account lockout or sign-in rate limiting | M | S | resolved |
 | [TD-04](#td-04) | No EX1 after the last retry of `process_invoice` | M | S | resolved |
 | [TD-05](#td-05) | Dates of the demo fixtures age | M | S | open |
+
 
 ### TD-01
 **Worker holds a database transaction for the whole job**
