@@ -4,7 +4,7 @@ status: draft            # draft | in-review | approved
 owner: "Solution Architect (our company)"
 reviewers: ["PM (TBD)"]
 last_updated: 2027-03-01
-related: [MTG-20261114, MTG-20261121, MTG-20261128, MTG-20261205, MTG-20261208, MTG-20261210, MTG-20261211, MTG-20261214, MTG-20270301-16]
+related: [MTG-20261114, MTG-20261121, MTG-20261128, MTG-20261205, MTG-20261208, MTG-20261210, MTG-20261211, MTG-20261214, MTG-20270301-16, MTG-20270301-17]
 ---
 
 # Decision Log
@@ -65,7 +65,7 @@ related: [MTG-20261114, MTG-20261121, MTG-20261128, MTG-20261205, MTG-20261208, 
 | [DEC-051](#dec-051) | 2027-03-01 | Phase 2 timeline and demo | Project | confirmed |
 | [DEC-052](#dec-052) | 2027-03-01 | Phase 2 demo on 2027-08-30 | Project | confirmed |
 | [DEC-053](#dec-053) | 2027-03-01 | Local Docker Compose environment for the Phase 2 demo | Technical | confirmed |
-| [DEC-054](#dec-054) | 2027-03-01 | Users and roles managed in Keycloak | Business | confirmed |
+| [DEC-054](#dec-054) | 2027-03-01 | Users and roles managed in Keycloak | Business | superseded |
 | [DEC-055](#dec-055) | 2027-03-01 | Mailbox intake rules | Business | confirmed |
 | [DEC-056](#dec-056) | 2027-03-01 | One company per user; settings, vendors and ERP data per company | Business | confirmed |
 | [DEC-057](#dec-057) | 2027-03-01 | Invoice list and search rules | Business | confirmed |
@@ -94,6 +94,12 @@ related: [MTG-20261114, MTG-20261121, MTG-20261128, MTG-20261205, MTG-20261208, 
 | [DEC-080](#dec-080) | 2027-03-01 | Read ERP data through MuleSoft MCP Tools, post through the MuleSoft API | Technical | confirmed |
 | [DEC-081](#dec-081) | 2027-03-01 | Local AI agent with Ollama for development and demos only | Scope | confirmed |
 | [DEC-082](#dec-082) | 2027-03-01 | SAPS-48 starts with a mock MuleSoft MCP server and posting API | Project | confirmed |
+| [DEC-083](#dec-083) | 2027-03-01 | [CR] Four roles; company onboarding and member management in the SAPS Web App | Scope | confirmed |
+| [DEC-084](#dec-084) | 2027-03-01 | Group Authenticator brokered by Keycloak through OpenID Connect or SAML | Technical | confirmed |
+| [DEC-085](#dec-085) | 2027-03-01 | Authorization in the SAPS Database; Platform Admin granted in Keycloak | Technical | confirmed |
+| [DEC-086](#dec-086) | 2027-03-01 | [CR] Supplier access through the Supplier User role, after Phase 2 | Scope | confirmed |
+| [DEC-087](#dec-087) | 2027-03-01 | [CR] Platform Admin manages the Accounting Manager role and go-live; onboarding details | Scope | confirmed |
+| [DEC-088](#dec-088) | 2027-03-01 | SAPS-56 … SAPS-58 in the Phase 2 demo; build order | Project | confirmed |
 
 ## 2. Decisions
 
@@ -1345,11 +1351,11 @@ history of changes and no history screen. The application log records the old an
 |---|---|
 | Date | 2027-03-01 |
 | Category | Business |
-| Status | confirmed |
+| Status | superseded |
 | Decided by | Product Owner (Customer) |
 | Source | [MTG-20270301-2](meetings/2027-03-01-phase-2-requirements.md) D3, R3 |
 | Impacts | [scope.md](scope.md) SCP-IN-18; [DEC-049](#dec-049) |
-| Supersedes / Superseded by | — |
+| Supersedes / Superseded by | Superseded by [DEC-083](#dec-083) (roles, member management in the SAPS Web App) and [DEC-085](#dec-085) (authorization in the SAPS Database) |
 
 **Context:** Single Sign-On uses Keycloak ([DEC-049](#dec-049)); the PoC created demo users with a seed script.
 
@@ -1393,7 +1399,7 @@ history of changes and no history screen. The application log records the old an
 | Decided by | Product Owner (Customer) |
 | Source | [MTG-20270301-2](meetings/2027-03-01-phase-2-requirements.md) D5, R5 |
 | Impacts | [scope.md](scope.md) SCP-IN-20, SCP-IN-09, SCP-IN-13; [ADR-0007](../02-architecture/adr/0007-prepare-data-model-for-tenants.md) |
-| Supersedes / Superseded by | — |
+| Supersedes / Superseded by | Partly superseded by [DEC-086](#dec-086) (one company per employee; a supplier contact may have several companies) |
 
 **Context:** The system serves several companies in Phase 2 ([DEC-048](#dec-048)); the PoC data model already carries a tenant on every table ([ADR-0007](../02-architecture/adr/0007-prepare-data-model-for-tenants.md)).
 
@@ -1458,7 +1464,7 @@ history of changes and no history screen. The application log records the old an
 | Decided by | Product Owner (Customer), on a proposal by the Solution Architect (our company) |
 | Source | [MTG-20270301-3](meetings/2027-03-01-tenancy-and-identity.md) D2, R3 |
 | Impacts | [ADR-0010](../02-architecture/adr/0010-use-one-keycloak-realm-with-company-groups.md); [scope.md](scope.md) SCP-IN-18; [DEC-054](#dec-054) |
-| Supersedes / Superseded by | — |
+| Supersedes / Superseded by | Partly superseded by [DEC-085](#dec-085) (company groups and realm roles replaced by memberships in the SAPS Database) and [DEC-084](#dec-084) (Group Authenticator instead of Entra ID); one realm stays |
 
 **Context:** One Keycloak realm or one per company was open ([MTG-20270301-2](meetings/2027-03-01-phase-2-requirements.md) Q2); all subsidiaries share one Entra ID ([DEC-061](#dec-061)).
 
@@ -1502,7 +1508,7 @@ history of changes and no history screen. The application log records the old an
 | Decided by | Product Owner (Customer) |
 | Source | [MTG-20270301-3](meetings/2027-03-01-tenancy-and-identity.md) D4, R3 |
 | Impacts | [ADR-0010](../02-architecture/adr/0010-use-one-keycloak-realm-with-company-groups.md); [DEC-049](#dec-049), [DEC-054](#dec-054) |
-| Supersedes / Superseded by | — |
+| Supersedes / Superseded by | Partly superseded by [DEC-084](#dec-084) (the Group Authenticator, not Microsoft Entra ID); one e-mail domain per subsidiary stays |
 
 **Context:** Single Sign-On uses Keycloak ([DEC-049](#dec-049)); the group's own identity system was not known.
 
@@ -2111,3 +2117,169 @@ ERP data.
 invented, so it stays thin and is replaced when the real list arrives (risk noted in [RSK-01](../02-architecture/arc42/11-risks-and-technical-debt.md#rsk-01)).
 
 **Consequences & follow-ups:** ADR-0014 and the feature spec for SAPS-48.
+
+### DEC-083
+**[CR] Four roles; company onboarding and member management in the SAPS Web App**
+
+| Field | Value |
+|---|---|
+| Date | 2027-03-01 |
+| Category | Scope |
+| Status | confirmed |
+| Decided by | Product Owner (Customer) |
+| Source | [MTG-20270301-17](meetings/2027-03-01-identity-and-access.md) D2, D3, R1, R3 |
+| Impacts | [scope.md](scope.md) SCP-IN-12, SCP-IN-18, SCP-IN-25; [ADR-0015](../02-architecture/adr/0015-authorize-users-in-the-saps-database.md); [SAPS-57](https://linear.app/jiringuyen/issue/SAPS-57), [SAPS-58](https://linear.app/jiringuyen/issue/SAPS-58) |
+| Supersedes / Superseded by | Supersedes [DEC-054](#dec-054); partly superseded by [DEC-087](#dec-087) (only the Platform Admin manages the Accounting Manager role and go-live) |
+
+**Context:** Users and their roles were managed by the team in the Keycloak admin console; the Web App had no user
+screens and no administrator for all companies ([DEC-054](#dec-054)). The product must onboard more group companies.
+
+**Decision:**
+- Four roles: **Platform Admin**, **Accounting Manager**, **Accounting Member**, and **Supplier User** for supplier
+  contacts ([DEC-086](#dec-086)).
+- The Platform Admin registers a company and names its first Accounting Manager. The Platform Admin has no access to
+  invoice data.
+- The Accounting Manager manages the members of the company in the SAPS Web App: invites them, changes their role
+  (including to Accounting Manager) and deactivates them.
+- Onboarding follows [MTG-20270301-17](meetings/2027-03-01-identity-and-access.md) §5.4: company in status Onboarding, first Accounting Manager, members, settings, go-live
+  checklist, status Active.
+
+**Rationale:** Stated by the Product Owner; onboarding steps, the go-live checklist and the safeguards proposed by the
+Solution Architect and accepted.
+
+**Consequences & follow-ups:** Open: invitation validity, several e-mail domains per company, who switches a company to
+Active ([MTG-20270301-17](meetings/2027-03-01-identity-and-access.md) Q4, Q6, Q7). Feature specs for SAPS-57 and SAPS-58.
+
+### DEC-084
+**Group Authenticator brokered by Keycloak through OpenID Connect or SAML**
+
+| Field | Value |
+|---|---|
+| Date | 2027-03-01 |
+| Category | Technical |
+| Status | confirmed |
+| Decided by | Product Owner (Customer); demo setup proposed by the Solution Architect (our company) |
+| Source | [MTG-20270301-17](meetings/2027-03-01-identity-and-access.md) D1, D7, R2, R8 |
+| Impacts | [ADR-0016](../02-architecture/adr/0016-broker-the-group-authenticator-and-host-supplier-accounts.md); [scope.md](scope.md) SCP-IN-10, SCP-IN-18; [nfr.md](nfr.md) NFR-SEC-001; [SAPS-56](https://linear.app/jiringuyen/issue/SAPS-56) |
+| Supersedes / Superseded by | Partly supersedes [DEC-061](#dec-061) and [DEC-059](#dec-059) (Microsoft Entra ID) |
+
+**Context:** [DEC-061](#dec-061) assumed one shared Microsoft Entra ID for the group.
+
+**Decision:**
+- Keycloak stays the identity broker. The group's own authenticator (the **Group Authenticator**, not Microsoft Entra ID)
+  is connected to Keycloak through OpenID Connect or SAML 2.0, as needed.
+- Users sign in at the Group Authenticator with a Global ID and password or with an e-mail address and password. It returns
+  the e-mail address, the Global ID and the name; the Global ID never changes and identifies the person.
+- The Phase 2 demo simulates the Group Authenticator with a second Keycloak realm and shows both an OpenID Connect and a
+  SAML connection.
+
+**Rationale:** Stated by the Product Owner; the demo setup proposed by the Solution Architect and accepted.
+
+**Consequences & follow-ups:** Open: back-channel logout or single logout, e-mail verification, and the protocol for the
+real connection ([MTG-20270301-17](meetings/2027-03-01-identity-and-access.md) Q1 – Q3). Risk [RSK-04](../02-architecture/arc42/11-risks-and-technical-debt.md#rsk-04).
+
+### DEC-085
+**Authorization in the SAPS Database; Platform Admin granted in Keycloak**
+
+| Field | Value |
+|---|---|
+| Date | 2027-03-01 |
+| Category | Technical |
+| Status | confirmed |
+| Decided by | Product Owner (Customer), on a proposal by the Solution Architect (our company) |
+| Source | [MTG-20270301-17](meetings/2027-03-01-identity-and-access.md) D4 |
+| Impacts | [ADR-0015](../02-architecture/adr/0015-authorize-users-in-the-saps-database.md) (superseded by [ADR-0017](../02-architecture/adr/0017-authorize-users-with-platform-managed-managers.md)); [data-model.md](../02-architecture/data-model.md); [nfr.md](nfr.md) NFR-SEC-001, NFR-SEC-002 |
+| Supersedes / Superseded by | Supersedes [DEC-054](#dec-054); partly supersedes [DEC-059](#dec-059) (company groups and realm roles) |
+
+**Context:** Company and role came from Keycloak groups and realm roles ([DEC-059](#dec-059)). Accounting Managers now
+manage access in the product ([DEC-083](#dec-083)).
+
+**Decision:** Keycloak authenticates. Memberships (user, company, role, vendor for supplier users), invitations and the
+access audit log live in the SAPS Database; each role maps to fixed permissions in code. The Platform Admin is the only
+role granted in Keycloak, by group IT ([ADR-0015](../02-architecture/adr/0015-authorize-users-in-the-saps-database.md)).
+
+**Rationale:** Access rules depend on business data, apply at the next request, and need no administrator rights for
+the SAPS API in Keycloak; a flaw in the application cannot create a Platform Admin.
+
+**Consequences & follow-ups:** ADR-0015 supersedes ADR-0010. Feature spec for SAPS-57.
+
+### DEC-086
+**[CR] Supplier access through the Supplier User role, after Phase 2**
+
+| Field | Value |
+|---|---|
+| Date | 2027-03-01 |
+| Category | Scope |
+| Status | confirmed |
+| Decided by | Product Owner (Customer) |
+| Source | [MTG-20270301-17](meetings/2027-03-01-identity-and-access.md) D5, D6, R4, R5 |
+| Impacts | [scope.md](scope.md) SCP-IN-20, SCP-OUT-17; [ADR-0015](../02-architecture/adr/0015-authorize-users-in-the-saps-database.md), [ADR-0016](../02-architecture/adr/0016-broker-the-group-authenticator-and-host-supplier-accounts.md) |
+| Supersedes / Superseded by | Partly supersedes [DEC-056](#dec-056) |
+
+**Context:** The product must let suppliers sign in; [DEC-056](#dec-056) said a user belongs to exactly one company.
+
+**Decision:**
+- An **employee** belongs to exactly one company. A **supplier contact** (role Supplier User) may work with several group
+  companies through one account and a company switcher; in each company it sees only its own vendor.
+- Only an Accounting Manager invites supplier contacts.
+- Supplier contacts will ask questions to the accounting team through the web portal. All supplier features come after
+  Phase 2; Phase 2 prepares the role and the data model only.
+
+**Rationale:** Stated by the Product Owner.
+
+**Consequences & follow-ups:** Supplier accounts are local Keycloak accounts with a second factor
+([ADR-0016](../02-architecture/adr/0016-broker-the-group-authenticator-and-host-supplier-accounts.md)).
+
+### DEC-087
+**[CR] Platform Admin manages the Accounting Manager role and go-live; onboarding details**
+
+| Field | Value |
+|---|---|
+| Date | 2027-03-01 |
+| Category | Scope |
+| Status | confirmed |
+| Decided by | Product Owner (Customer) |
+| Source | [MTG-20270301-17](meetings/2027-03-01-identity-and-access.md) §5.5, D8, D9, R10 |
+| Impacts | [scope.md](scope.md) SCP-IN-25; [ADR-0017](../02-architecture/adr/0017-authorize-users-with-platform-managed-managers.md) (supersedes ADR-0015); [SAPS-57](../03-features/SAPS-57-authorization-and-memberships.md), [SAPS-58](../03-features/SAPS-58-company-onboarding-and-members.md) |
+| Supersedes / Superseded by | Partly supersedes [DEC-083](#dec-083) (an Accounting Manager adds other Accounting Managers; go-live by the Accounting Manager) |
+
+**Context:** [DEC-083](#dec-083) let an Accounting Manager manage all members, including other Accounting Managers.
+Open points of the onboarding flow were answered ([MTG-20270301-17](meetings/2027-03-01-identity-and-access.md) Q4 – Q7).
+
+**Decision:**
+- Only a **Platform Admin** grants, removes and deactivates the Accounting Manager role, and switches a company to Active
+  (go-live) when the readiness checklist passes.
+- The **Accounting Manager** manages Accounting Members only (invite, deactivate, cancel invitations).
+- The Accounting Manager is not a superset of the Accounting Member; the role permissions of the PoC stay.
+- A Platform Admin account holds no membership; a person who is both uses two accounts.
+- A company has exactly one e-mail domain ([DEC-061](#dec-061) stays).
+- An invitation is valid for 7 days.
+- A suspended company: sign-in and new invoice intake stop; queued invoice jobs (matching, posting) finish.
+- No invoice intake (upload or mailbox) before go-live.
+
+**Rationale:** Stated by the Product Owner; rights inside a company cannot be raised from inside the company.
+
+**Consequences & follow-ups:** [ADR-0015](../02-architecture/adr/0015-authorize-users-in-the-saps-database.md) assumed
+Accounting Managers manage Accounting Managers; [ADR-0017](../02-architecture/adr/0017-authorize-users-with-platform-managed-managers.md) supersedes it.
+
+### DEC-088
+**SAPS-56 … SAPS-58 in the Phase 2 demo; build order**
+
+| Field | Value |
+|---|---|
+| Date | 2027-03-01 |
+| Category | Project |
+| Status | confirmed |
+| Decided by | Product Owner (Customer); order by the Solution Architect (our company) |
+| Source | [MTG-20270301-17](meetings/2027-03-01-identity-and-access.md) D10, Q5 |
+| Impacts | [SAPS-56](https://linear.app/jiringuyen/issue/SAPS-56), [SAPS-57](https://linear.app/jiringuyen/issue/SAPS-57), [SAPS-58](https://linear.app/jiringuyen/issue/SAPS-58); [scope.md](scope.md) SCP-IN-25 priority |
+| Supersedes / Superseded by | — |
+
+**Context:** The identity and access work is new in Phase 2 ([DEC-083](#dec-083) – [DEC-087](#dec-087)); the demo is on 2027-08-30 ([DEC-052](#dec-052)).
+
+**Decision:** SAPS-56, SAPS-57 and SAPS-58 are part of the Phase 2 demo. They are built in the order SAPS-57, SAPS-58,
+SAPS-56: SAPS-57 runs with local Keycloak accounts until SAPS-56 connects the simulated Group Authenticator.
+
+**Rationale:** Authorization first keeps the existing sign-in working during the change; the broker is then configuration.
+
+**Consequences & follow-ups:** SCP-IN-25 priority Must.

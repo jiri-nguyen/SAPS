@@ -1,11 +1,11 @@
 ---
 title: Non-Functional Requirements
-version: "0.5"           # 1.0 = first customer-approved version
+version: "0.6"           # 1.0 = first customer-approved version
 status: draft            # draft | in-review | approved | deprecated
 owner: "Solution Architect (our company)"
 reviewers: ["Tech Lead (TBD)", "Product Owner (Customer)"]
 last_updated: 2027-03-01
-related: [MTG-20261121, MTG-20261128, MTG-20261205, MTG-20270301, DEC-003, DEC-026, DEC-048, DEC-050, NFR-MAINT-001, DEC-049, ADR-0011]
+related: [MTG-20261121, MTG-20261128, MTG-20261205, MTG-20270301, DEC-003, DEC-026, DEC-048, DEC-050, NFR-MAINT-001, DEC-049, ADR-0011, DEC-084, DEC-085, DEC-086, MTG-20270301-17, ADR-0016, ADR-0017]
 ---
 
 # Non-Functional Requirements
@@ -40,6 +40,7 @@ Volumes below are design information, not PoC acceptance criteria ([MTG-20261205
 | [NFR-SCAL-001](#nfr-scal-001) | Scalable design beyond the PoC | Must | agreed |
 | [NFR-MAINT-001](#nfr-maint-001) | Ready for real extraction and AWS | Must | agreed |
 | [NFR-SEC-001](#nfr-sec-001) | Sign-in with Single Sign-On | Must | agreed |
+| [NFR-SEC-002](#nfr-sec-002) | Audit of access changes | Must | agreed |
 | [NFR-USAB-001](#nfr-usab-001) | English user interface | Must | agreed |
 
 ## 4. Requirements
@@ -73,14 +74,28 @@ None agreed for the PoC.
 
 | Field | Value |
 |---|---|
-| Requirement | Users MUST sign in through the company Single Sign-On (Keycloak; later the group's Microsoft Entra ID behind it). The application MUST NOT store passwords. |
-| Metric & target | Every function except sign-in requires a signed-in user of exactly one company and exactly one role |
+| Requirement | Users MUST sign in through Keycloak. Employees MUST authenticate at the Group Authenticator, brokered by Keycloak; supplier contacts MUST use a local Keycloak account with a second factor (one-time password or WebAuthn). The application MUST NOT store passwords. |
+| Metric & target | Every function except sign-in requires a signed-in user with an active membership in the selected company (or the Platform Admin role for platform functions); a deactivated membership or suspended company is refused at the next request |
 | Conditions | Phase 2 and later (the PoC used simple user accounts) |
 | Priority | Must |
 | Verification | Security test (integration tests of the sign-in rules); Demo |
-| Source | [MTG-20261121](meetings/2026-11-21-requirements-workshop.md) R22 (PoC version); [DEC-049](decision-log.md#dec-049), [DEC-059](decision-log.md#dec-059), [DEC-061](decision-log.md#dec-061) |
+| Source | [MTG-20261121](meetings/2026-11-21-requirements-workshop.md) R22 (PoC version); [DEC-049](decision-log.md#dec-049), [DEC-059](decision-log.md#dec-059), [DEC-061](decision-log.md#dec-061); [DEC-084](decision-log.md#dec-084), [DEC-085](decision-log.md#dec-085), [DEC-086](decision-log.md#dec-086) |
 | Status | agreed |
-| Related | [SCP-IN-18](scope.md#31-functional-capabilities), [ADR-0011](../02-architecture/adr/0011-sign-in-through-keycloak-with-a-server-side-session.md) |
+| Related | [SCP-IN-18](scope.md#31-functional-capabilities), [ADR-0011](../02-architecture/adr/0011-sign-in-through-keycloak-with-a-server-side-session.md), [ADR-0017](../02-architecture/adr/0017-authorize-users-with-platform-managed-managers.md), [ADR-0016](../02-architecture/adr/0016-broker-the-group-authenticator-and-host-supplier-accounts.md) |
+
+#### NFR-SEC-002
+**Audit of access changes**
+
+| Field | Value |
+|---|---|
+| Requirement | Every change of a company, membership, invitation or role MUST be recorded in an access audit log with the acting user, the target, the old and new values and the time (UTC). Audit entries MUST NOT be changed or deleted by application users. |
+| Metric & target | 100 % of access changes recorded; retention TBD ([MTG-20261205](meetings/2026-12-05-poc-architecture-review.md) Q3) |
+| Conditions | Phase 2 and later |
+| Priority | Must |
+| Verification | Security test (integration tests per change type); Review |
+| Source | [MTG-20270301-17](meetings/2027-03-01-identity-and-access.md) R7; [DEC-085](decision-log.md#dec-085) |
+| Status | agreed |
+| Related | [SCP-IN-25](scope.md#31-functional-capabilities), [ADR-0017](../02-architecture/adr/0017-authorize-users-with-platform-managed-managers.md) |
 
 ### 4.5 Compliance & Data Protection (COMP)
 None agreed for the PoC. Data residency and retention are open (MTG-20261114 Q28, Q30).
@@ -146,3 +161,4 @@ None agreed for the PoC. Later ERP integration is a constraint: [CON-03](../02-a
 | 0.3 | 2026-12-05 | Solution Architect (our company) | Workload Profile filled; NFR-SCAL-001 target set | [DEC-026](decision-log.md#dec-026) |
 | 0.4 | 2027-03-01 | Solution Architect (our company) | Workload Profile for Phase 2: users, invoices per day, Singapore time; NFR-MAINT-001 added | [DEC-048](decision-log.md#dec-048) ([MTG-20270301](meetings/2027-03-01-phase-2-kickoff.md) R7, R8) |
 | 0.5 | 2027-03-01 | Solution Architect (our company) | NFR-SEC-001: Single Sign-On instead of simple user accounts | [DEC-049](decision-log.md#dec-049); [ADR-0011](../02-architecture/adr/0011-sign-in-through-keycloak-with-a-server-side-session.md) |
+| 0.6 | 2027-03-01 | Solution Architect (our company) | NFR-SEC-001: Group Authenticator brokered by Keycloak, supplier accounts with a second factor, membership check; NFR-SEC-002 added | [DEC-084](decision-log.md#dec-084) to [DEC-086](decision-log.md#dec-086); [ADR-0017](../02-architecture/adr/0017-authorize-users-with-platform-managed-managers.md), [ADR-0016](../02-architecture/adr/0016-broker-the-group-authenticator-and-host-supplier-accounts.md) |

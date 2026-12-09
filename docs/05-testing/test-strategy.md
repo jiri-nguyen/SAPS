@@ -4,7 +4,7 @@ status: draft            # draft | in-review | approved | deprecated
 owner: "Solution Architect (our company)"
 reviewers: ["Tech Lead (TBD)", "Product Owner (Customer)"]
 last_updated: 2027-03-01
-related: [ADR-0004, ADR-0006, DEC-003, DEC-011, DEC-017, DEC-020, DEC-032, DEC-033, NFR-SCAL-001, NFR-SEC-001, NFR-USAB-001, SAPS-32, SAPS-48, ADR-0014]
+related: [ADR-0004, ADR-0006, DEC-003, DEC-011, DEC-017, DEC-020, DEC-032, DEC-033, NFR-SCAL-001, NFR-SEC-001, NFR-USAB-001, SAPS-32, SAPS-48, ADR-0014, NFR-SEC-002, ADR-0016, ADR-0017]
 ---
 
 # Test Strategy
@@ -83,7 +83,8 @@ Functional coverage: each demo scenario names the use cases, decisions and excep
 | NFR | Verification method | Evidence | Phase |
 |---|---|---|---|
 | [NFR-SCAL-001](../01-requirements/nfr.md#nfr-scal-001) | Review | Architecture review of ADR-0001, ADR-0004 and the code structure (ports, stateless SAPS API, scalable SAPS Worker); review record in Linear. With MuleSoft: one tool call per operation per invoice (SAPS-48 TS-01) and the `duration_ms` of `erp_tool_called` in the smoke run log | before the demo |
-| [NFR-SEC-001](../01-requirements/nfr.md#nfr-sec-001) | Demo | DS-19 (automated E2E test + live demo) | demo |
+| [NFR-SEC-001](../01-requirements/nfr.md#nfr-sec-001) | Demo; Security test | DS-19 (automated E2E test + live demo); integration tests of [ADR-0017](../02-architecture/adr/0017-authorize-users-with-platform-managed-managers.md) (membership check, deactivation at the next request) and [ADR-0016](../02-architecture/adr/0016-broker-the-group-authenticator-and-host-supplier-accounts.md) (OpenID Connect and SAML give the same user) | demo |
+| [NFR-SEC-002](../01-requirements/nfr.md#nfr-sec-002) | Security test | Integration tests: each change of a company, membership, invitation or role writes one audit entry ([SAPS-57](../03-features/SAPS-57-authorization-and-memberships.md), [SAPS-58](../03-features/SAPS-58-company-onboarding-and-members.md)) | before the demo |
 | [NFR-USAB-001](../01-requirements/nfr.md#nfr-usab-001) | Demo | All screens shown in the demo are in English; checked in the rehearsal checklist | demo |
 
 ## 9. Performance Testing Approach

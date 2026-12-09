@@ -1,14 +1,14 @@
 ---
 id: ADR-0010
 title: "ADR-0010: Use one Keycloak realm with a group per company; broker Microsoft Entra ID later"
-status: accepted         # proposed | accepted | rejected | deprecated | superseded
+status: superseded         # proposed | accepted | rejected | deprecated | superseded
 date: 2027-03-01         # date of the latest status change
 owner: "Solution Architect (our company)"
 deciders: ["Product Owner (Customer)", "Solution Architect (our company)"]
 consulted: ["Tech Lead (TBD)"]
 last_updated: 2027-03-01
 supersedes: ""
-superseded_by: ""
+superseded_by: "ADR-0015"
 related: [DEC-026, DEC-049, DEC-053, DEC-054, DEC-056, DEC-059, DEC-060, DEC-061, NFR-SEC-001, NFR-MAINT-001, ADR-0008, ADR-0009, MTG-20270301-2]
 ---
 
